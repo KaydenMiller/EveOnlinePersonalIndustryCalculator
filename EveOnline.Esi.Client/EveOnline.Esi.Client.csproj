@@ -1,0 +1,25 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net9.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <Folder Include="Endpoints\Character\" />
+      <Folder Include="Endpoints\Search\" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <PackageReference Include="Flurl" />
+      <PackageReference Include="Microsoft.Extensions.Http" />
+      <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+      <PackageReference Include="NodaTime" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\EveOnline.Esi.Core\EveOnline.Esi.Core.csproj" />
+    </ItemGroup>
+
+</Project>

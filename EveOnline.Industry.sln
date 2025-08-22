@@ -1,0 +1,72 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.3.32811.315
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "EveOnline.Industry.Desktop", "EveOnline.Industry.Desktop\EveOnline.Industry.Desktop.csproj", "{ABC31E74-02FF-46EB-B3B2-4E6AE43B456C}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{3DA99C4E-89E3-4049-9C22-0A7EC60D83D8}"
+	ProjectSection(SolutionItems) = preProject
+		Directory.Packages.props = Directory.Packages.props
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Esi.Client", "EveOnline.Esi.Client\EveOnline.Esi.Client.csproj", "{D903CEB3-E002-4981-8FA7-785EB6C01D55}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Esi.Client.Extensions.DependencyInjection", "EveOnline.Esi.Client.Extensions.DependencyInjection\EveOnline.Esi.Client.Extensions.DependencyInjection.csproj", "{2C646B67-4819-4545-B31B-64C9CCA791AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Industry", "EveOnline.Industry\EveOnline.Industry.csproj", "{30E74A82-220A-4755-8CF9-0184255B4058}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Industry.Domain", "EveOnline.Industry.Domain\EveOnline.Industry.Domain.csproj", "{A2DE4A8F-2422-4141-B931-B11801CDABE9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Industry.Infrastructure.Local", "EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj", "{B4326016-5743-4E4F-AC44-861EFEB26372}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Industry.Infrastructure.DummyExecutable", "EveOnline.Industry.Infrastructure.DummyExecutable\EveOnline.Industry.Infrastructure.DummyExecutable.csproj", "{6655B6B3-CF3E-40D3-A6C2-5BDD1031EF81}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "EveOnline.Esi.Core", "EveOnline.Esi.Core\EveOnline.Esi.Core.csproj", "{09C9637E-FB1D-4F6F-B0E9-DED73F73C0D0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{ABC31E74-02FF-46EB-B3B2-4E6AE43B456C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{ABC31E74-02FF-46EB-B3B2-4E6AE43B456C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{ABC31E74-02FF-46EB-B3B2-4E6AE43B456C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{ABC31E74-02FF-46EB-B3B2-4E6AE43B456C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D903CEB3-E002-4981-8FA7-785EB6C01D55}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D903CEB3-E002-4981-8FA7-785EB6C01D55}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D903CEB3-E002-4981-8FA7-785EB6C01D55}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D903CEB3-E002-4981-8FA7-785EB6C01D55}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2C646B67-4819-4545-B31B-64C9CCA791AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C646B67-4819-4545-B31B-64C9CCA791AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C646B67-4819-4545-B31B-64C9CCA791AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2C646B67-4819-4545-B31B-64C9CCA791AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{30E74A82-220A-4755-8CF9-0184255B4058}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{30E74A82-220A-4755-8CF9-0184255B4058}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{30E74A82-220A-4755-8CF9-0184255B4058}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{30E74A82-220A-4755-8CF9-0184255B4058}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A2DE4A8F-2422-4141-B931-B11801CDABE9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A2DE4A8F-2422-4141-B931-B11801CDABE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A2DE4A8F-2422-4141-B931-B11801CDABE9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A2DE4A8F-2422-4141-B931-B11801CDABE9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4326016-5743-4E4F-AC44-861EFEB26372}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4326016-5743-4E4F-AC44-861EFEB26372}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4326016-5743-4E4F-AC44-861EFEB26372}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4326016-5743-4E4F-AC44-861EFEB26372}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6655B6B3-CF3E-40D3-A6C2-5BDD1031EF81}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6655B6B3-CF3E-40D3-A6C2-5BDD1031EF81}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6655B6B3-CF3E-40D3-A6C2-5BDD1031EF81}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6655B6B3-CF3E-40D3-A6C2-5BDD1031EF81}.Release|Any CPU.Build.0 = Release|Any CPU
+		{09C9637E-FB1D-4F6F-B0E9-DED73F73C0D0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{09C9637E-FB1D-4F6F-B0E9-DED73F73C0D0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{09C9637E-FB1D-4F6F-B0E9-DED73F73C0D0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{09C9637E-FB1D-4F6F-B0E9-DED73F73C0D0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {83CB65B8-011F-4ED7-BCD3-A6CFA935EF7E}
+	EndGlobalSection
+EndGlobal
