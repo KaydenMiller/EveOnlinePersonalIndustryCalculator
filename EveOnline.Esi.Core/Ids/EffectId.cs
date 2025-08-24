@@ -17,6 +17,11 @@ public class EffectIdConverter : JsonConverter<EffectId>
     }
 }
 
+/// <summary>
+/// Game logic element. Describes interactions between attributes
+/// Some properties are also stored as effects rather than attributes (E.g. which slot a module uses)
+/// Found in the SDE in fsd/dogmaEffects.yaml, through ESI under /dogma/effects/
+/// </summary>
 [JsonConverter(typeof(EffectIdConverter))]
 public readonly record struct EffectId(long Value) : IParsable<EffectId>
 {

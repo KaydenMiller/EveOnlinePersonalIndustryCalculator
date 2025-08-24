@@ -17,6 +17,11 @@ public class MarketGroupIdConverter : JsonConverter<MarketGroupId>
     }
 }
 
+/// <summary>
+/// A single tab (or tab group) in the market
+/// Not to be confused with regular item Group or MetaGroup
+/// Found in the SDE in fsd/marketGroups.yaml, through ESI under /markets/groups/
+/// </summary>
 [JsonConverter(typeof(MarketGroupIdConverter))]
 public readonly record struct MarketGroupId(long Value) : IParsable<MarketGroupId>
 {

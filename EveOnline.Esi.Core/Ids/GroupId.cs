@@ -17,6 +17,11 @@ public class GroupIdConverter : JsonConverter<GroupId>
     }
 }
 
+/// <summary>
+/// Collection of related Types
+/// Not to be confused with MetaGroup or MarketGroup
+///  Found in the SDE in fsd/groups.yaml, through ESI under /universe/groups/
+/// </summary>
 [JsonConverter(typeof(GroupIdConverter))]
 public readonly record struct GroupId(long Value) : IParsable<GroupId>
 {

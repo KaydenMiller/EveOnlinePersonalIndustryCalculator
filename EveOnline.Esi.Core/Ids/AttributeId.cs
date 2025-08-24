@@ -18,6 +18,10 @@ public class AttributeIdConverter : JsonConverter<AttributeId>
     }
 }
 
+/// <summary>
+/// (Additional) properties of a Type, such as HP, maximum velocity, and other item stats
+/// Found in the SDE in fsd/dogmaAttributes.yaml, through ESI under /dogma/attributes/
+/// </summary>
 [JsonConverter(typeof(AttributeIdConverter))]
 public readonly record struct AttributeId(long Value) : IParsable<AttributeId>
 {
