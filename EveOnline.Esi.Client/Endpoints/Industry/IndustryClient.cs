@@ -1,6 +1,6 @@
-﻿using System.Net.Http.Json;
-using EveOnline.Esi.Client.Endpoints.Industry.Models;
-using Flurl;
+﻿using EveOnline.Esi.Client.Endpoints.Industry.Models;
+using Flurl.Http;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Esi.Client.Endpoints.Industry;
@@ -8,8 +8,9 @@ namespace EveOnline.Esi.Client.Endpoints.Industry;
 public class IndustryClient : EsiClientBase
 {
     public IndustryClient(
-        HttpClient client,
-        ILogger<IndustryClient> logger) : base(client, logger)
+        IHttpClientFactory clientFactory,
+        HybridCache cache,
+        ILogger<IndustryClient> logger) : base(clientFactory, cache, logger)
     {
     }
 
@@ -22,12 +23,29 @@ public class IndustryClient : EsiClientBase
     {
         using var span = Observability.Tracer.StartActivity();
 
-        var endpoint = "/industry"
-            .AppendPathSegment("facilities");
+        var cacheKey = "industry-facilities";
+        var result = await Cache.GetOrCreateAsync<IEnumerable<IndustryFacility>>(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<IndustryFacility>>(endpoint);
-
-        return result ?? [];
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            var response = await Client
+                .Request()
+                .AppendPathSegment("/industry")
+                .AppendPathSegment("facilities")
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<IndustryFacility>>();
+            
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromHours(1),
+            Expiration = TimeSpan.FromHours(1),
+        });
+        
+        return result;
     }
 
     /// <summary>
@@ -39,11 +57,28 @@ public class IndustryClient : EsiClientBase
     {
         using var span = Observability.Tracer.StartActivity();
 
-        var endpoint = "/industry"
-            .AppendPathSegment("systems");
+        var cacheKey = "solar-system-cost-indices";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<CostIndex>>(endpoint);
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            var response = await Client
+                .Request()
+                .AppendPathSegment("/industry")
+                .AppendPathSegment("systems")
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<CostIndex>>();
 
-        return result ?? [];
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromHours(1),
+            Expiration = TimeSpan.FromHours(1),
+        });
+
+        return result;
     }
 }

@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
 using EveOnline.Esi.Client.Endpoints.Market.Models;
+using EveOnline.Esi.Core.Ids;
 
 namespace EveOnline.Esi.Client;
 
@@ -15,39 +16,45 @@ internal static class Observability
 
 public static class SpanExtensions
 {
-    public static Activity? SetCharacterId(this Activity? span, long id)
+    public static Activity? SetCacheKey(this Activity? span, string cacheKey)
     {
-        span?.SetTag("CharacterId", id);
+        span?.SetTag("CacheKey", cacheKey);
         return span;
     }
     
-    public static Activity? SetStructureId(this Activity? span, long id)
+    public static Activity? SetCharacterId(this Activity? span, CharacterId id)
     {
-        span?.SetTag("StructureId", id);
+        span?.SetTag("CharacterId", id.ToString());
         return span;
     }
     
-    public static Activity? SetRegionId(this Activity? span, long id)
+    public static Activity? SetStructureId(this Activity? span, StructureId id)
     {
-        span?.SetTag("RegionId", id);
+        span?.SetTag("StructureId", id.ToString());
         return span;
     }
     
-    public static Activity? SetTypeId(this Activity? span, long id)
+    public static Activity? SetRegionId(this Activity? span, RegionId id)
     {
-        span?.SetTag("TypeId", id);
+        span?.SetTag("RegionId", id.ToString());
         return span;
     }
     
-    public static Activity? SetItemId(this Activity? span, long id)
+    public static Activity? SetTypeId(this Activity? span, TypeId id)
     {
-        span?.SetTag("ItemId", id);
+        span?.SetTag("TypeId", id.ToString());
         return span;
     }
     
-    public static Activity? SetMarketGroupId(this Activity? span, long id)
+    public static Activity? SetItemId(this Activity? span, ItemId id)
     {
-        span?.SetTag("MarketGroupId", id);
+        span?.SetTag("ItemId", id.ToString());
+        return span;
+    }
+    
+    public static Activity? SetMarketGroupId(this Activity? span, MarketGroupId id)
+    {
+        span?.SetTag("MarketGroupId", id.ToString());
         return span;
     }
     

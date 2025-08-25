@@ -1,7 +1,8 @@
-﻿using System.Net.Http.Json;
-using EveOnline.Esi.Client.Endpoints.Market.Models;
+﻿using EveOnline.Esi.Client.Endpoints.Market.Models;
 using EveOnline.Esi.Client.Exceptions;
-using Flurl;
+using EveOnline.Esi.Core.Ids;
+using Flurl.Http;
+using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Esi.Client.Endpoints.Market;
@@ -9,8 +10,9 @@ namespace EveOnline.Esi.Client.Endpoints.Market;
 public class MarketClient : EsiClientBase
 {
     public MarketClient(
-        HttpClient client, 
-        ILogger<MarketClient> logger) : base(client, logger)
+        IHttpClientFactory clientFactory, 
+        HybridCache cache,
+        ILogger<MarketClient> logger) : base(clientFactory, cache, logger)
     {
     }
 
@@ -19,18 +21,37 @@ public class MarketClient : EsiClientBase
     ///
     /// This route is cached for 20 minutes.
     /// </summary>
-    public async Task<IEnumerable<CharacterMarketOrder>> ListOpenOrdersFromCharacter(long characterId)
+    public async Task<IEnumerable<CharacterMarketOrder>> ListOpenOrdersFromCharacter(CharacterId characterId)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetCharacterId(characterId);
 
-        var endpoint = "/characters"
-            .AppendPathSegment(characterId)
-            .AppendPathSegment("orders");
+        var cacheKey = $"market-character-{characterId}-open-orders";
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<CharacterMarketOrder>>(endpoint);
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
 
-        return result ?? [];
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            
+            var response = await Client
+                .Request()
+                .AppendPathSegment("characters")
+                .AppendPathSegment(characterId)
+                .AppendPathSegment("orders")
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<CharacterMarketOrder>>();
+
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromMinutes(20),
+            Expiration = TimeSpan.FromMinutes(20)
+        });
+
+        return result;
     }
 
     /// <summary>
@@ -43,12 +64,29 @@ public class MarketClient : EsiClientBase
     {
         using var span = Observability.Tracer.StartActivity();
 
-        var endpoint = "/markets"
-            .AppendPathSegment("groups");
+        var cacheKey = "market-item-groups";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<long>>(endpoint);
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            var response = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment("groups")
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<long>>();
 
-        return result ?? [];
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            Expiration = TimeSpan.FromHours(24),
+            LocalCacheExpiration = TimeSpan.FromHours(24)
+        });
+
+        return result;
     }
 
     /// <summary>
@@ -56,18 +94,30 @@ public class MarketClient : EsiClientBase
     ///
     /// This route expires daily at 11:05 UTC
     /// </summary>
-    public async Task<IEnumerable<MarketGroup>> GetItemGroupInformation(long marketGroupId)
+    public async Task<IEnumerable<MarketGroup>> GetItemGroupInformation(MarketGroupId marketGroupId)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetMarketGroupId(marketGroupId);
 
-        var endpoint = "/markets"
-            .AppendPathSegment("groups")
-            .AppendPathSegment(marketGroupId);
+        var cacheKey = $"market-item-group-{marketGroupId}-info";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var result = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment("groups")
+                .AppendPathSegment(marketGroupId)
+                .GetJsonAsync<IEnumerable<MarketGroup>>(cancellationToken: token);
+            
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            Expiration = TimeSpan.FromHours(24),
+            LocalCacheExpiration = TimeSpan.FromHours(24)
+        });
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<MarketGroup>>(endpoint);
-
-        return result ?? [];
+        return result;
     }
 
     /// <summary>
@@ -79,11 +129,24 @@ public class MarketClient : EsiClientBase
     {
         using var span = Observability.Tracer.StartActivity();
 
-        var endpoint = "/markets/prices";
+        var cacheKey = "market-prices";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var result = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment("prices")
+                .GetJsonAsync<IEnumerable<MarketPriceItem>>(cancellationToken: token);
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<MarketPriceItem>>(endpoint);
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            Expiration = TimeSpan.FromHours(1),
+            LocalCacheExpiration = TimeSpan.FromHours(1)
+        });
 
-        return result ?? [];
+        return result;
     }
     
     /// <summary>
@@ -93,7 +156,7 @@ public class MarketClient : EsiClientBase
     /// </summary>
     /// <param name="structureId">The ESI id of the structure you wish to query</param>
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
-    public async Task<IEnumerable<MarketOrder>> ListStructureOrders(long structureId, int page = 1)
+    public async Task<IEnumerable<MarketOrder>> ListStructureOrders(StructureId structureId, int page = 1)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetStructureId(structureId)
@@ -102,14 +165,26 @@ public class MarketClient : EsiClientBase
         if (page < 1)
             throw new EsiDomainException($"{nameof(ListStructureOrders)} has a requirement for {nameof(page)} to be >= 1");
 
-        var endpoint = "/markets/structure"
-            .AppendPathSegment(structureId)
-            .AppendQueryParam(page);
-        
-        var result =
-            await Client.GetFromJsonAsync<IEnumerable<MarketOrder>>(endpoint);
+        var cacheKey = $"market-structure-{structureId}-orders-page-{page}";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var result = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment("structure")
+                .AppendPathSegment(structureId)
+                .AppendQueryParam("page", page)
+                .GetJsonAsync<IEnumerable<MarketOrder>>(cancellationToken: token);
+                
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            Expiration = TimeSpan.FromMinutes(5),
+            LocalCacheExpiration = TimeSpan.FromMinutes(5)
+        });
 
-        return result ?? [];
+        return result;
     }
 
     /// <summary>
@@ -117,20 +192,32 @@ public class MarketClient : EsiClientBase
     /// 
     /// This route expires daily at 11:05 UTC
     /// </summary>
-    public async Task<IEnumerable<HistoricalMarketStatistic>> ListHistoricalMarketStatisticsInRegion(long regionId, long marketGroupId)
+    public async Task<IEnumerable<HistoricalMarketStatistic>> ListHistoricalMarketStatisticsInRegion(RegionId regionId, TypeId typeId)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetRegionId(regionId)
-            .SetMarketGroupId(marketGroupId);
+            .SetTypeId(typeId);
 
-        var endpoint = "/markets"
-            .AppendPathSegment(regionId)
-            .AppendPathSegment("history")
-            .AppendQueryParam(marketGroupId);
+        var cacheKey = $"market-historical-region-{regionId}-statistics-typeid-{typeId}";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var result = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment(regionId)
+                .AppendPathSegment("history")
+                .AppendQueryParam("type_id", typeId)
+                .GetJsonAsync<IEnumerable<HistoricalMarketStatistic>>(cancellationToken: token);
+            
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromHours(24),
+            Expiration = TimeSpan.FromHours(24)
+        });
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<HistoricalMarketStatistic>>(endpoint);
-
-        return result ?? [];
+        return result;
     }
 
     /// <summary>
@@ -139,7 +226,7 @@ public class MarketClient : EsiClientBase
     /// This route is cached for 5 minutes.
     /// </summary>
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
-    public async Task<IEnumerable<RegionMarketOrder>> ListOrdersInRegion(long regionId, OrderType orderType, int page)
+    public async Task<IEnumerable<RegionMarketOrder>> ListOrdersInRegion(RegionId regionId, OrderType orderType, TypeId? typeId, int page = 1)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetRegionId(regionId)
@@ -149,13 +236,35 @@ public class MarketClient : EsiClientBase
         if (page < 1)
             throw new EsiDomainException($"{nameof(ListOrdersInRegion)} has a requirement for {nameof(page)} to be >= 1");
 
-        var endpoint = "/markets"
-            .AppendPathSegment(regionId)
-            .AppendPathSegment("orders");
+        var cacheKey =
+            $"market-orders-in-region-{regionId}-page-{page}-orderType-{orderType.ToString()}-typeFilter-{(typeId?.ToString() ?? "none")}";
 
-        var results = await Client.GetFromJsonAsync<IEnumerable<RegionMarketOrder>>(endpoint);
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var request = Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment(regionId)
+                .AppendPathSegment("orders")
+                .AppendQueryParam("order_type", orderType)
+                .AppendQueryParam("page", page);
 
-        return results ?? [];
+            if (typeId is not null)
+            {
+                request.AppendQueryParam("type_id", typeId);
+            }
+            
+            var results = await request.GetJsonAsync<IEnumerable<RegionMarketOrder>>(cancellationToken: token);
+            
+            return results ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromMinutes(5),
+            Expiration = TimeSpan.FromMinutes(5)
+        });
+
+        return result;
     }
 
     /// <summary>
@@ -164,7 +273,7 @@ public class MarketClient : EsiClientBase
     /// This route is cached for 10 minutes.
     /// </summary>
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
-    public async Task<IEnumerable<long>> ListMarketGroupIdsRelevantToMarketRegion(long regionId, int page = 1)
+    public async Task<IEnumerable<long>> ListMarketGroupIdsRelevantToMarketRegion(RegionId regionId, int page = 1)
     {
         using var span = Observability.Tracer.StartActivity()
             .SetRegionId(regionId)
@@ -173,12 +282,24 @@ public class MarketClient : EsiClientBase
         if (page < 1)
             throw new EsiDomainException($"{nameof(ListMarketGroupIdsRelevantToMarketRegion)} has a requirement for {nameof(page)} to be >= 1");
 
-        var endpoint = "/markets"
-            .AppendPathSegment(regionId)
-            .AppendPathSegment("types");
+        var cacheKey = $"market-group-ids-for-region-{regionId}-page-{page}";
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+            var result = await Client
+                .Request()
+                .AppendPathSegment("markets")
+                .AppendPathSegment(regionId)
+                .AppendPathSegment("types")
+                .GetJsonAsync<IEnumerable<long>>(cancellationToken: token);
+            
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromMinutes(10),
+            Expiration = TimeSpan.FromMinutes(10)
+        });
 
-        var result = await Client.GetFromJsonAsync<IEnumerable<long>>(endpoint);
-
-        return result ?? [];
+        return result;
     }
 }

@@ -12,8 +12,10 @@
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="Flurl" />
+      <PackageReference Include="Flurl.Http" />
+      <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
       <PackageReference Include="Microsoft.Extensions.Http" />
+      <PackageReference Include="Microsoft.Extensions.Http.Polly" />
       <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
       <PackageReference Include="NodaTime" />
     </ItemGroup>

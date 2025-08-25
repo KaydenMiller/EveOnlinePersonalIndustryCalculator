@@ -3,7 +3,9 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
 using System.Linq;
+using System.Reflection;
 using Avalonia.Markup.Xaml;
+using EveOnline.Esi.Client;
 using EveOnline.Esi.Client.Extensions.DependencyInjection;
 using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
@@ -31,6 +33,12 @@ public partial class App : Application
         BindingPlugins.DataValidators.RemoveAt(0);
         
         // Register all the services needed for the application to run
+        var appVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString();
+        var mainainerEmail = "kaydenmiller1@gmail.com";
+        var projectGithub = "https://github.com/KaydenMiller/EveOnline.MarketMonitor";
+        var esiClientVersion = Assembly.GetAssembly(typeof(EsiClient))?.GetName().Version?.ToString();
+        var userAgent = $"EPIC/{appVersion} ({mainainerEmail}; +{projectGithub}) EveOnline.Esi.Client/{esiClientVersion} ASPDOTNETCORE/9.0";
+        
         var services = new ServiceCollection();
         services.AddEsiClient((provider) =>
         {
@@ -39,7 +47,7 @@ public partial class App : Application
                 .Include(character => character.AssociatedUser)
                 .FirstOrDefault();
             return firstCharacter?.AssociatedUser.AccessToken;
-        });
+        }, userAgent);
         services.AddSingleton<AuthenticationService>();
         services.AddTransient<MainViewModel>();
         services.AddTransient<BearerTokenHttpClientMiddleware>();
