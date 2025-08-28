@@ -32,8 +32,4 @@
       <ProjectReference Include="..\EveOnline.Esi.Client.Extensions.DependencyInjection\EveOnline.Esi.Client.Extensions.DependencyInjection.csproj" />
       <ProjectReference Include="..\EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj" />
     </ItemGroup>
-
-    <ItemGroup>
-      <Folder Include="Assets\sde\" />
-    </ItemGroup>
 </Project>
