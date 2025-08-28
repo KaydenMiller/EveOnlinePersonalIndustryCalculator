@@ -20,6 +20,10 @@ public class SolarSystemIdConverter : JsonConverter<SolarSystemId>
 [JsonConverter(typeof(SolarSystemIdConverter))]
 public readonly record struct SolarSystemId(long Value) : IParsable<SolarSystemId>
 {
+    // https://developers.eveonline.com/docs/guides/id-ranges/
+    private const long MinIdValue = 30_000_000;
+    private const long MaxIdValue = 39_999_999;
+    
     public static SolarSystemId Empty => new(0);
 
     public static implicit operator long(SolarSystemId employeeId)
@@ -37,6 +41,8 @@ public readonly record struct SolarSystemId(long Value) : IParsable<SolarSystemI
     {
         if (value < 1)
             throw new FormatException($"Invalid {nameof(SolarSystemId)} value must be >= 1.");
+        if (value is < MinIdValue or > MaxIdValue)
+            throw new FormatException($"Invalid {nameof(SolarSystemId)} value must be between {MinIdValue} and {MaxIdValue}");
     }
 
     public override string ToString()

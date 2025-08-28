@@ -8,7 +8,7 @@ public class IndustryJob : Entity<int>
     
 }
 
-public class LineItem : Entity<int>
+public class LineItem : Entity<long>
 {
     public int I { get; set; }
 }

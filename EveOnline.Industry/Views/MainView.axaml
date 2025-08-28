@@ -26,13 +26,18 @@
         </StackPanel>
         
         <Grid Grid.Row="1">
-            <StackPanel Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            
+            <StackPanel Grid.Column="0">
                 <Button x:Name="Login" 
                         Content="Login"
                         Click="Login_OnClick"/>
-                <Button x:Name="Login2" 
-                        Content="Login"
-                        Click="Login_OnClick"/>
+                <Button x:Name="EsiSync" 
+                        Content="Sync"
+                        Click="EsiSync_OnClick"/>
             </StackPanel>
         </Grid>
         

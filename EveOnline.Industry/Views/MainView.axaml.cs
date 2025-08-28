@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using EveOnline.Industry.Services;
 using EveOnline.Industry.ViewModels;
 
 namespace EveOnline.Industry.Views;
@@ -14,6 +15,7 @@ public partial class MainView : UserControl
         {
             _viewModel = (MainViewModel)DataContext!;
         };
+        
         InitializeComponent();
     }
 
@@ -25,6 +27,12 @@ public partial class MainView : UserControl
     {
         _viewModel
             .HandleAuthentication(TopLevel.GetTopLevel(this)!)
+            .ConfigureAwait(false);
+    }
+
+    private void EsiSync_OnClick(object? sender, RoutedEventArgs e)
+    {
+        _viewModel.EsiSync()
             .ConfigureAwait(false);
     }
 }

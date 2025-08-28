@@ -16,6 +16,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\EveOnline.Domain\EveOnline.Domain.csproj" />
       <ProjectReference Include="..\EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj" />
     </ItemGroup>
 

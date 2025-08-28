@@ -24,10 +24,16 @@
         <PackageReference Include="Flurl.Http" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="SharpZipLib" />
     </ItemGroup>
 
     <ItemGroup>
+      <ProjectReference Include="..\EveOnline.Domain\EveOnline.Domain.csproj" />
       <ProjectReference Include="..\EveOnline.Esi.Client.Extensions.DependencyInjection\EveOnline.Esi.Client.Extensions.DependencyInjection.csproj" />
       <ProjectReference Include="..\EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <Folder Include="Assets\sde\" />
     </ItemGroup>
 </Project>

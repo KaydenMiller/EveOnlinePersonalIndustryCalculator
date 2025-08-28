@@ -50,7 +50,6 @@ public partial class App : Application
         }, userAgent);
         services.AddSingleton<AuthenticationService>();
         services.AddTransient<MainViewModel>();
-        services.AddTransient<BearerTokenHttpClientMiddleware>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");
 

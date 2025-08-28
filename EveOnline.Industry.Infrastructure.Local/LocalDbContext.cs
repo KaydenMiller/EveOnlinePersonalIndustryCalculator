@@ -16,6 +16,7 @@ public class LocalDbContext : DbContext
 
     public LocalDbContext(DbContextOptions<LocalDbContext> options) : base(options)
     {
+        
     }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder builder)

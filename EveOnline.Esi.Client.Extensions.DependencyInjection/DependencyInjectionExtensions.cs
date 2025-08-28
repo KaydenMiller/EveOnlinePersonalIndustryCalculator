@@ -41,6 +41,7 @@ public static class DependencyInjectionExtensions
             return new AuthenticationHeaderValue("Bearer", accessToken);
         });
         services.AddTransient<PollyLoggerContextInjectionMiddleware<EsiClient>>();
+        services.AddTransient<BearerTokenHttpClientMiddleware>();
 
         services.AddHttpClient("esi", client =>
             {

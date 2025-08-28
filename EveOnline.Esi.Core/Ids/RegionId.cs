@@ -20,6 +20,10 @@ public class RegionIdConverter : JsonConverter<RegionId>
 [JsonConverter(typeof(RegionIdConverter))]
 public readonly record struct RegionId(long Value) : IParsable<RegionId>
 {
+    // https://developers.eveonline.com/docs/guides/id-ranges/
+    private const long MinIdValue = 10_000_000;
+    private const long MaxIdValue = 19_999_999;
+    
     public static RegionId Empty => new(0);
 
     public static implicit operator long(RegionId employeeId)
@@ -37,6 +41,8 @@ public readonly record struct RegionId(long Value) : IParsable<RegionId>
     {
         if (value < 1)
             throw new FormatException($"Invalid {nameof(RegionId)} value must be >= 1.");
+        if (value is < MinIdValue or > MaxIdValue)
+            throw new FormatException($"Invalid {nameof(RegionId)} value must be between {MinIdValue} and {MaxIdValue}");
     }
 
     public override string ToString()
