@@ -8,6 +8,8 @@ public class StructureIdConverter : JsonConverter<StructureId>
 {
     public override StructureId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new StructureId(reader.GetInt64());
         return StructureId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct StructureId(long Value) : IParsable<StructureId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static StructureId Parse(string s, IFormatProvider? provider)

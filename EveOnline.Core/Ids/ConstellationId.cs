@@ -8,6 +8,8 @@ public class ConstellationIdConverter : JsonConverter<ConstellationId>
 {
     public override ConstellationId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new ConstellationId(reader.GetInt64());
         return ConstellationId.Parse(reader.GetString()!, null);
     }
 
@@ -47,7 +49,7 @@ public readonly record struct ConstellationId(long Value) : IParsable<Constellat
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static ConstellationId Parse(string s, IFormatProvider? provider)

@@ -8,6 +8,8 @@ public class IconIdConverter : JsonConverter<IconId>
 {
     public override IconId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new IconId(reader.GetInt64());
         return IconId.Parse(reader.GetString()!, null);
     }
 
@@ -45,7 +47,7 @@ public readonly record struct IconId(long Value) : IParsable<IconId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static IconId Parse(string s, IFormatProvider? provider)

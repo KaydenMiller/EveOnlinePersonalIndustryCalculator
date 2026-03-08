@@ -8,6 +8,8 @@
         <entry key="EveOnline.Industry/Views/BlueprintLibraryView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/MainView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/MainWindow.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
+        <entry key="EveOnline.Industry/Views/MyOrdersView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
+        <entry key="EveOnline.Industry/Views/SettingsView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
       </map>
     </option>
   </component>

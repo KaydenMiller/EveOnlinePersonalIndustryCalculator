@@ -8,6 +8,8 @@ public class LocationIdConverter : JsonConverter<LocationId>
 {
     public override LocationId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new LocationId(reader.GetInt64());
         return LocationId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct LocationId(long Value) : IParsable<LocationId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static LocationId Parse(string s, IFormatProvider? provider)

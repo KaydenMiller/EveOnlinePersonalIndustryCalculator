@@ -8,6 +8,8 @@ public class MarketGroupIdConverter : JsonConverter<MarketGroupId>
 {
     public override MarketGroupId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new MarketGroupId(reader.GetInt64());
         return MarketGroupId.Parse(reader.GetString()!, null);
     }
 
@@ -46,7 +48,7 @@ public readonly record struct MarketGroupId(long Value) : IParsable<MarketGroupI
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static MarketGroupId Parse(string s, IFormatProvider? provider)

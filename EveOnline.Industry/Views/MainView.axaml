@@ -52,47 +52,60 @@
                     BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                     BorderThickness="0,0,1,0"
                     Padding="12,16">
-                <Grid RowDefinitions="*,Auto">
+                <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-                    <!-- Navigation Sections -->
-                    <StackPanel Grid.Row="0" Spacing="20">
-
-                        <!-- Account Section -->
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="ACCOUNT"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Opacity="0.5"
-                                       Margin="4,0,0,4"
-                                       LetterSpacing="1"/>
-                            <Button Content="Login"
-                                    Command="{Binding HandleAuthenticationCommand}"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center"
-                                    IsVisible="{Binding !IsAuthenticated}"/>
-                            <TextBlock Text="{Binding CharacterName}"
-                                       IsVisible="{Binding IsAuthenticated}"
-                                       Margin="4,0,0,0"
-                                       FontWeight="SemiBold"/>
-                        </StackPanel>
-
-                        <!-- Navigation Section -->
-                        <StackPanel Spacing="6">
-                            <TextBlock Text="NAVIGATION"
-                                       FontSize="11"
-                                       FontWeight="Bold"
-                                       Opacity="0.5"
-                                       Margin="4,0,0,4"
-                                       LetterSpacing="1"/>
-                            <Button Content="Blueprints"
-                                    Command="{Binding NavigateToBlueprintLibraryCommand}"
-                                    HorizontalAlignment="Stretch"
-                                    HorizontalContentAlignment="Center"/>
-                        </StackPanel>
+                    <!-- Account Section -->
+                    <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
+                        <TextBlock Text="ACCOUNT"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Opacity="0.5"
+                                   Margin="4,0,0,4"
+                                   LetterSpacing="1"/>
+                        <Button Content="Login"
+                                Command="{Binding HandleAuthenticationCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsVisible="{Binding !IsAuthenticated}"/>
+                        <TextBlock Text="{Binding CharacterName}"
+                                   IsVisible="{Binding IsAuthenticated}"
+                                   Margin="4,0,0,0"
+                                   FontWeight="SemiBold"/>
                     </StackPanel>
 
+                    <!-- Navigation Section -->
+                    <TextBlock Grid.Row="1"
+                               Text="NAVIGATION"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Opacity="0.5"
+                               Margin="4,0,0,4"
+                               LetterSpacing="1"/>
+
+                    <ListBox Grid.Row="2"
+                             ItemsSource="{Binding NavigationItems}"
+                             SelectedItem="{Binding SelectedNavigationItem}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0"
+                             Margin="0,4,0,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:NavigationItem">
+                                <TextBlock Text="{Binding Label}"
+                                           Padding="8,6"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="CornerRadius" Value="4"/>
+                                <Setter Property="Margin" Value="0,1"/>
+                            </Style>
+                        </ListBox.Styles>
+                    </ListBox>
+
                     <!-- Bottom Actions -->
-                    <StackPanel Grid.Row="1" Spacing="6">
+                    <StackPanel Grid.Row="3" Spacing="6">
                         <TextBlock Text="DATA"
                                    FontSize="11"
                                    FontWeight="Bold"

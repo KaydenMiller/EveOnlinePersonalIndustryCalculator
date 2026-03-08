@@ -8,6 +8,8 @@ public class OwnerIdConverter : JsonConverter<OwnerId>
 {
     public override OwnerId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new OwnerId(reader.GetInt64());
         return OwnerId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct OwnerId(long Value) : IParsable<OwnerId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static OwnerId Parse(string s, IFormatProvider? provider)

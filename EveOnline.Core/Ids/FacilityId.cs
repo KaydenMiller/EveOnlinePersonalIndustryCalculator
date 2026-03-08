@@ -8,6 +8,8 @@ public class FacilityIdConverter : JsonConverter<FacilityId>
 {
     public override FacilityId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new FacilityId(reader.GetInt64());
         return FacilityId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct FacilityId(long Value) : IParsable<FacilityId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static FacilityId Parse(string s, IFormatProvider? provider)

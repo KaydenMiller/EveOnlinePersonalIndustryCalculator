@@ -18,6 +18,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog;
 
 namespace EveOnline.Industry;
 
@@ -46,6 +47,11 @@ public partial class App : Application
         var esiClientVersion = Assembly.GetAssembly(typeof(EsiClient))?.GetName().Version?.ToString();
         var userAgent = $"EPIC/{appVersion} ({mainainerEmail}; +{projectGithub}) EveOnline.Esi.Client/{esiClientVersion} ASPDOTNETCORE/9.0";
 
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .WriteTo.Console()
+            .CreateLogger();
+
         var services = new ServiceCollection();
 
         // Auth options from config
@@ -65,9 +71,11 @@ public partial class App : Application
         services.AddSingleton<IBrowserLauncher, ProcessBrowserLauncher>();
 
         services.AddSingleton<AuthenticationService>();
+        services.AddSingleton<StructureSettingsService>();
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");
+        services.AddLogging(builder => builder.AddSerilog());
 
         // Creates a ServiceProvider containing services from the provided IServiceCollection
         var provider = services.BuildServiceProvider();

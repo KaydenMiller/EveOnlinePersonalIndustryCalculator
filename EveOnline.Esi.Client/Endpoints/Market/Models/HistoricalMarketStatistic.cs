@@ -1,5 +1,4 @@
 ﻿using System.Text.Json.Serialization;
-using NodaTime;
 
 namespace EveOnline.Esi.Client.Endpoints.Market.Models;
 
@@ -12,7 +11,7 @@ public class HistoricalMarketStatistic
     /// The date of this historical statistic entry
     /// </summary>
     [JsonPropertyName("date")]
-    public Instant EntryDate { get; set; }
+    public DateTimeOffset EntryDate { get; set; }
 
     [JsonPropertyName("highest")]
     public double Highest { get; set; }

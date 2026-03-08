@@ -8,6 +8,8 @@ public class ItemIdConverter : JsonConverter<ItemId>
 {
     public override ItemId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new ItemId(reader.GetInt64());
         return ItemId.Parse(reader.GetString()!, null);
     }
 
@@ -45,7 +47,7 @@ public readonly record struct ItemId(long Value) : IParsable<ItemId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static ItemId Parse(string s, IFormatProvider? provider)

@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Services;
 
@@ -27,19 +31,99 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private ViewModelBase? _currentView;
 
+    [ObservableProperty]
+    private NavigationItem? _selectedNavigationItem;
+
+    public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
+
     private readonly EsiClient _esi;
     private readonly AuthenticationService _authentication;
+    private readonly StructureSettingsService _structureSettings;
+    private readonly List<NavigationItem> _allNavigationItems = new();
+    private CharacterId? _authenticatedCharacterId;
 
     public MainViewModel()
     {
+        _structureSettings = new StructureSettingsService();
+        InitializeNavigation();
     }
 
     public MainViewModel(
         EsiClient esi,
-        AuthenticationService authentication)
+        AuthenticationService authentication,
+        StructureSettingsService structureSettings)
     {
         _esi = esi;
         _authentication = authentication;
+        _structureSettings = structureSettings;
+        InitializeNavigation();
+    }
+
+    private void InitializeNavigation()
+    {
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Blueprints",
+            IconGlyph = "\uE8A5",
+            Factory = () => new BlueprintLibraryViewModel()
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "My Orders",
+            RequiresAuthentication = true,
+            Factory = () => new MyOrdersViewModel(_esi, _authenticatedCharacterId!.Value)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Structure Orders",
+            RequiresAuthentication = true,
+            Factory = () => new StructureOrdersViewModel(_esi, _structureSettings)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Settings",
+            Factory = () => new SettingsViewModel(_structureSettings)
+        });
+
+        RefreshNavigationItems();
+    }
+
+    private void RefreshNavigationItems()
+    {
+        var selected = SelectedNavigationItem;
+        NavigationItems.Clear();
+
+        foreach (var item in _allNavigationItems.Where(i => !i.RequiresAuthentication || IsAuthenticated))
+        {
+            NavigationItems.Add(item);
+        }
+
+        if (selected is not null && NavigationItems.Contains(selected))
+        {
+            SelectedNavigationItem = selected;
+        }
+    }
+
+    partial void OnIsAuthenticatedChanged(bool value)
+    {
+        RefreshNavigationItems();
+    }
+
+    partial void OnSelectedNavigationItemChanged(NavigationItem? value)
+    {
+        if (value is not null)
+        {
+            CurrentView = value.Factory();
+            StatusMessage = value.Label;
+        }
+        else
+        {
+            CurrentView = null;
+            StatusMessage = "Ready";
+        }
     }
 
     [RelayCommand]
@@ -48,13 +132,14 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             StatusMessage = "Authenticating...";
-            var name = await _authentication.Authenticate();
+            var result = await _authentication.Authenticate();
 
-            if (name is not null)
+            if (result is not null)
             {
-                CharacterName = name;
+                CharacterName = result.Name;
+                _authenticatedCharacterId = result.CharacterId;
                 IsAuthenticated = true;
-                StatusMessage = $"Logged in as {name}";
+                StatusMessage = $"Logged in as {result.Name}";
             }
             else
             {
@@ -88,12 +173,5 @@ public partial class MainViewModel : ViewModelBase
         {
             IsSyncing = false;
         }
-    }
-
-    [RelayCommand]
-    private void NavigateToBlueprintLibrary()
-    {
-        CurrentView = new BlueprintLibraryViewModel();
-        StatusMessage = "Blueprint Library";
     }
 }

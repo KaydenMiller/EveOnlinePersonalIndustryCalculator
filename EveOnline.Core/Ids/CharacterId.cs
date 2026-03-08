@@ -8,6 +8,8 @@ public class CharacterIdConverter : JsonConverter<CharacterId>
 {
     public override CharacterId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new CharacterId(reader.GetInt64());
         return CharacterId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct CharacterId(long Value) : IParsable<CharacterId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static CharacterId Parse(string s, IFormatProvider? provider)

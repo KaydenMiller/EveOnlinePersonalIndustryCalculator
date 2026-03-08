@@ -8,6 +8,8 @@ public class EffectIdConverter : JsonConverter<EffectId>
 {
     public override EffectId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new EffectId(reader.GetInt64());
         return EffectId.Parse(reader.GetString()!, null);
     }
 
@@ -46,7 +48,7 @@ public readonly record struct EffectId(long Value) : IParsable<EffectId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static EffectId Parse(string s, IFormatProvider? provider)

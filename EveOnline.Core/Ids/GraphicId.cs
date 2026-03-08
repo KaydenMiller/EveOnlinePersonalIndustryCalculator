@@ -8,6 +8,8 @@ public class GraphicIdConverter : JsonConverter<GraphicId>
 {
     public override GraphicId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new GraphicId(reader.GetInt64());
         return GraphicId.Parse(reader.GetString()!, null);
     }
 
@@ -45,7 +47,7 @@ public readonly record struct GraphicId(long Value) : IParsable<GraphicId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static GraphicId Parse(string s, IFormatProvider? provider)

@@ -1,6 +1,5 @@
 ﻿using System.Text.Json.Serialization;
 using EveOnline.Core.Ids;
-using NodaTime;
 
 namespace EveOnline.Esi.Client.Endpoints.Market.Models;
 
@@ -11,7 +10,7 @@ public class MarketOrder
     /// An order expires at time issued + duration
     /// </summary>
     [JsonPropertyName("duration")]
-    public Duration Duration { get; set; }
+    public int Duration { get; set; }
 
     /// <summary>
     /// True if the order is a bid (buy) order
@@ -23,7 +22,7 @@ public class MarketOrder
     /// Date and time when this order was issued
     /// </summary>
     [JsonPropertyName("issued")]
-    public Instant IssuedAtDate { get; set; }
+    public DateTimeOffset IssuedAtDate { get; set; }
 
     /// <summary>
     /// ID of the location where order was placed

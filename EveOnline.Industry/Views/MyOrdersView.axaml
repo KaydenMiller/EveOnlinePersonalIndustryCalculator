@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="EveOnline.Industry.Views.MyOrdersView"
+             x:DataType="vm:MyOrdersViewModel">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
+            <TextBlock Text="My Orders"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"/>
+            <Button Content="Refresh"
+                    Command="{Binding LoadOrdersCommand}"
+                    IsEnabled="{Binding !IsLoading}"
+                    VerticalAlignment="Center"/>
+            <ProgressBar IsIndeterminate="True"
+                         IsVisible="{Binding IsLoading}"
+                         Width="120"
+                         VerticalAlignment="Center"/>
+        </StackPanel>
+
+        <!-- Orders DataGrid -->
+        <DataGrid Grid.Row="1"
+                  ItemsSource="{Binding Orders}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  CanUserResizeColumns="True"
+                  CanUserSortColumns="True"
+                  GridLinesVisibility="Horizontal"
+                  BorderThickness="1"
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
+                <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>
+                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, StringFormat=N2}" Width="120"/>
+                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining}" Width="110"/>
+                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal}" Width="90"/>
+                <DataGridTextColumn Header="Location" Binding="{Binding LocationId}" Width="120"/>
+                <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"/>
+                <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate}" Width="140"/>
+                <DataGridTextColumn Header="Escrow" Binding="{Binding Escrow, StringFormat=N2}" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Error message -->
+        <TextBlock Grid.Row="2"
+                   Text="{Binding ErrorMessage}"
+                   IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                   Foreground="Red"
+                   Margin="0,8,0,0"/>
+    </Grid>
+</UserControl>

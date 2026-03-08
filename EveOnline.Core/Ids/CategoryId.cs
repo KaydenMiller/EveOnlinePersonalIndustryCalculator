@@ -8,6 +8,8 @@ public class CategoryIdConverter : JsonConverter<CategoryId>
 {
     public override CategoryId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new CategoryId(reader.GetInt64());
         return CategoryId.Parse(reader.GetString()!, null);
     }
 
@@ -46,7 +48,7 @@ public readonly record struct CategoryId(long Value) : IParsable<CategoryId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static CategoryId Parse(string s, IFormatProvider? provider)

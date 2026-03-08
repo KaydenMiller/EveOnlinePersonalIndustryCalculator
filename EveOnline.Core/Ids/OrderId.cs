@@ -8,6 +8,8 @@ public class OrderIdConverter : JsonConverter<OrderId>
 {
     public override OrderId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new OrderId(reader.GetInt64());
         return OrderId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct OrderId(long Value) : IParsable<OrderId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static OrderId Parse(string s, IFormatProvider? provider)

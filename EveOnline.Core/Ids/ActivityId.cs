@@ -8,6 +8,8 @@ public class ActivityIdConverter : JsonConverter<ActivityId>
 {
     public override ActivityId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new ActivityId(reader.GetInt64());
         return ActivityId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct ActivityId(long Value) : IParsable<ActivityId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static ActivityId Parse(string s, IFormatProvider? provider)

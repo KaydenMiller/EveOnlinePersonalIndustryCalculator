@@ -8,6 +8,8 @@ public class SolarSystemIdConverter : JsonConverter<SolarSystemId>
 {
     public override SolarSystemId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new SolarSystemId(reader.GetInt64());
         return SolarSystemId.Parse(reader.GetString()!, null);
     }
 
@@ -47,7 +49,7 @@ public readonly record struct SolarSystemId(long Value) : IParsable<SolarSystemI
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static SolarSystemId Parse(string s, IFormatProvider? provider)

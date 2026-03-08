@@ -8,6 +8,8 @@ public class GroupIdConverter : JsonConverter<GroupId>
 {
     public override GroupId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new GroupId(reader.GetInt64());
         return GroupId.Parse(reader.GetString()!, null);
     }
 
@@ -46,7 +48,7 @@ public readonly record struct GroupId(long Value) : IParsable<GroupId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static GroupId Parse(string s, IFormatProvider? provider)

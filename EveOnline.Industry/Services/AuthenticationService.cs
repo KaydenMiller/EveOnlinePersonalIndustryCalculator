@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using EveOnline.Core.Ids;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
@@ -25,7 +26,7 @@ public class AuthenticationService
         _authOptions = authOptions.Value;
     }
 
-    public async Task<string?> Authenticate(CancellationToken cancellationToken = default)
+    public async Task<AuthenticationResult?> Authenticate(CancellationToken cancellationToken = default)
     {
         using var auth = new AuthorizationServer(_browserLauncher, _authOptions.ClientId, _authOptions.Scopes);
         var tokenResponse = await auth.Authorize(cancellationToken);
@@ -36,7 +37,7 @@ public class AuthenticationService
 
         await StoreAuthenticatedUser(tokenData, tokenResponse);
 
-        return tokenData.Name;
+        return new AuthenticationResult(tokenData.Name, tokenData.CharacterId);
     }
 
     private async Task StoreAuthenticatedUser(TokenData tokenData, TokenResponse tokenResponse)
@@ -57,3 +58,5 @@ public class AuthenticationService
         await _characterRepository.UpsertCharacter(character);
     }
 }
+
+public record AuthenticationResult(string Name, CharacterId CharacterId);

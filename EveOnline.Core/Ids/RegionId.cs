@@ -8,6 +8,8 @@ public class RegionIdConverter : JsonConverter<RegionId>
 {
     public override RegionId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new RegionId(reader.GetInt64());
         return RegionId.Parse(reader.GetString()!, null);
     }
 
@@ -47,7 +49,7 @@ public readonly record struct RegionId(long Value) : IParsable<RegionId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static RegionId Parse(string s, IFormatProvider? provider)

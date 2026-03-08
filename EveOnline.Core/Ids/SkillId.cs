@@ -8,6 +8,8 @@ public class SkillIdConverter : JsonConverter<SkillId>
 {
     public override SkillId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new SkillId(reader.GetInt64());
         return SkillId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct SkillId(long Value) : IParsable<SkillId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static SkillId Parse(string s, IFormatProvider? provider)

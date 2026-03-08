@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             x:Class="EveOnline.Industry.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+    <ScrollViewer>
+        <StackPanel Spacing="24" MaxWidth="600" HorizontalAlignment="Left">
+
+            <!-- Known Structures Section -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="Settings"
+                           FontSize="24"
+                           FontWeight="SemiBold"/>
+
+                <TextBlock Text="KNOWN STRUCTURES"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <!-- Add Structure Form -->
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBox Grid.Column="0" Grid.Row="0"
+                                 Watermark="Structure ID"
+                                 Text="{Binding NewStructureId}"
+                                 Margin="0,0,8,0"/>
+                        <TextBox Grid.Column="1" Grid.Row="0"
+                                 Watermark="Structure Name"
+                                 Text="{Binding NewStructureName}"
+                                 Margin="0,0,8,0"/>
+                        <Button Grid.Column="2" Grid.Row="0"
+                                Content="Add"
+                                Command="{Binding AddStructureCommand}"
+                                VerticalAlignment="Stretch"/>
+                    </Grid>
+
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <CheckBox Content="NPC Station"
+                                  IsChecked="{Binding IsNpcStation}"/>
+                        <TextBox Watermark="Region ID"
+                                 Text="{Binding NewRegionId}"
+                                 IsVisible="{Binding IsNpcStation}"
+                                 MinWidth="150"/>
+                    </StackPanel>
+
+                    <!-- Validation Message -->
+                    <TextBlock Text="{Binding ValidationMessage}"
+                               IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Foreground="Orange"
+                               FontSize="12"/>
+                </StackPanel>
+
+                <!-- Structures List -->
+                <ListBox ItemsSource="{Binding Structures}"
+                         SelectedItem="{Binding SelectedStructure}"
+                         MinHeight="100"
+                         MaxHeight="300">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:KnownStructure">
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock Grid.Column="0"
+                                           Text="{Binding StructureId}"
+                                           Opacity="0.5"
+                                           Margin="0,0,12,0"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding Name}"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <Button Content="Remove Selected"
+                        Command="{Binding RemoveStructureCommand}"
+                        IsEnabled="{Binding SelectedStructure, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        HorizontalAlignment="Left"/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

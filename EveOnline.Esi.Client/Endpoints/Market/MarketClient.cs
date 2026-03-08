@@ -247,7 +247,7 @@ public class MarketClient : EsiClientBase
                 .AppendPathSegment("markets")
                 .AppendPathSegment(regionId)
                 .AppendPathSegment("orders")
-                .AppendQueryParam("order_type", orderType)
+                .AppendQueryParam("order_type", orderType.ToString().ToLowerInvariant())
                 .AppendQueryParam("page", page);
 
             if (typeId is not null)
@@ -255,9 +255,18 @@ public class MarketClient : EsiClientBase
                 request.AppendQueryParam("type_id", typeId);
             }
             
-            var results = await request.GetJsonAsync<IEnumerable<RegionMarketOrder>>(cancellationToken: token);
-            
-            return results ?? [];
+            var response = await request.SendAsync(HttpMethod.Get, cancellationToken: token);
+            try
+            {
+                var results = await response.GetJsonAsync<IEnumerable<RegionMarketOrder>>();
+                return results ?? [];
+            }
+            catch (Exception ex)
+            {
+                var body = await response.GetStringAsync();
+                Logger.LogError(ex, "Failed to deserialize ListOrdersInRegion response. Body: {ResponseBody}", body);
+                throw;
+            }
         }, new HybridCacheEntryOptions()
         {
             LocalCacheExpiration = TimeSpan.FromMinutes(5),

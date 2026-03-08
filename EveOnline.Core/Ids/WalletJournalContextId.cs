@@ -8,6 +8,8 @@ public class WalletJournalContextIdConverter : JsonConverter<WalletJournalContex
 {
     public override WalletJournalContextId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new WalletJournalContextId(reader.GetInt64());
         return WalletJournalContextId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct WalletJournalContextId(long Value) : IParsable<Wal
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static WalletJournalContextId Parse(string s, IFormatProvider? provider)

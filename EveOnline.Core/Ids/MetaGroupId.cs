@@ -9,6 +9,8 @@ public class MetaGroupIdConverter : JsonConverter<MetaGroupId>
 {
     public override MetaGroupId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new MetaGroupId(reader.GetInt64());
         return MetaGroupId.Parse(reader.GetString()!, null);
     }
 
@@ -47,7 +49,7 @@ public readonly record struct MetaGroupId(long Value) : IParsable<MetaGroupId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static MetaGroupId Parse(string s, IFormatProvider? provider)

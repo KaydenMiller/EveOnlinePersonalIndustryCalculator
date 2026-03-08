@@ -8,6 +8,8 @@ public class FactionIdConverter : JsonConverter<FactionId>
 {
     public override FactionId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new FactionId(reader.GetInt64());
         return FactionId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct FactionId(long Value) : IParsable<FactionId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static FactionId Parse(string s, IFormatProvider? provider)

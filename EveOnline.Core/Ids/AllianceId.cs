@@ -8,6 +8,8 @@ public class AllianceIdConverter : JsonConverter<AllianceId>
 {
     public override AllianceId Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.Number)
+            return new AllianceId(reader.GetInt64());
         return AllianceId.Parse(reader.GetString()!, null);
     }
 
@@ -41,7 +43,7 @@ public readonly record struct AllianceId(long Value) : IParsable<AllianceId>
 
     public override string ToString()
     {
-        return $"{Value:N}";
+        return $"{Value:D}";
     }
 
     public static AllianceId Parse(string s, IFormatProvider? provider)
