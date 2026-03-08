@@ -3,48 +3,149 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1024" d:DesignHeight="600"
              x:Class="EveOnline.Industry.Views.MainView"
              x:DataType="vm:MainViewModel">
-    <UserControl.Styles>
-        <Style Selector="StackPanel.header">
-            <Setter Property="Background" Value="Red" />
-        </Style>
-    </UserControl.Styles>
 
     <Design.DataContext>
-        <!-- This only sets the DataContext for the previewer in an IDE,
-            to set the actual DataContext for runtime, set the DataContext property in code (look at App.axaml.cs) -->
         <vm:MainViewModel />
     </Design.DataContext>
 
     <Grid RowDefinitions="Auto,*,Auto">
-        <StackPanel Grid.Row="0"
-                    Classes="header"
-                    Orientation="Horizontal">
-            <TextBlock Text="Foo"></TextBlock>
-        </StackPanel>
 
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- ===== HEADER ===== -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource SystemAccentColor}"
+                Padding="16,10">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <TextBlock Text="EPIC"
+                           FontSize="20"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1"
+                           Text="EVE Personal Industry Calculator"
+                           FontSize="13"
+                           Foreground="White"
+                           Opacity="0.75"
+                           VerticalAlignment="Center"
+                           Margin="12,0,0,0"/>
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center"
+                            IsVisible="{Binding IsAuthenticated}">
+                    <TextBlock Text="{Binding CharacterName}"
+                               Foreground="White"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Border>
 
-            <StackPanel Grid.Column="0">
-                <Button x:Name="Login"
-                        Content="Login"
-                        Command="{Binding HandleAuthenticationCommand}"/>
-                <Button x:Name="EsiSync"
-                        Content="Sync"
-                        Command="{Binding EsiSyncCommand}"/>
-            </StackPanel>
+        <!-- ===== BODY ===== -->
+        <Grid Grid.Row="1" ColumnDefinitions="220,*">
+
+            <!-- Sidebar -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                    BorderThickness="0,0,1,0"
+                    Padding="12,16">
+                <Grid RowDefinitions="*,Auto">
+
+                    <!-- Navigation Sections -->
+                    <StackPanel Grid.Row="0" Spacing="20">
+
+                        <!-- Account Section -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="ACCOUNT"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Opacity="0.5"
+                                       Margin="4,0,0,4"
+                                       LetterSpacing="1"/>
+                            <Button Content="Login"
+                                    Command="{Binding HandleAuthenticationCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"
+                                    IsVisible="{Binding !IsAuthenticated}"/>
+                            <TextBlock Text="{Binding CharacterName}"
+                                       IsVisible="{Binding IsAuthenticated}"
+                                       Margin="4,0,0,0"
+                                       FontWeight="SemiBold"/>
+                        </StackPanel>
+
+                        <!-- Navigation Section -->
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="NAVIGATION"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Opacity="0.5"
+                                       Margin="4,0,0,4"
+                                       LetterSpacing="1"/>
+                            <Button Content="Blueprints"
+                                    Command="{Binding NavigateToBlueprintLibraryCommand}"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Bottom Actions -->
+                    <StackPanel Grid.Row="1" Spacing="6">
+                        <TextBlock Text="DATA"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Opacity="0.5"
+                                   Margin="4,0,0,4"
+                                   LetterSpacing="1"/>
+                        <Button Content="Sync ESI Data"
+                                Command="{Binding EsiSyncCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsEnabled="{Binding !IsSyncing}"/>
+                        <ProgressBar IsIndeterminate="True"
+                                     IsVisible="{Binding IsSyncing}"
+                                     Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Main Content Area -->
+            <Panel Grid.Column="1">
+                <!-- When a view is selected, show it via ViewLocator -->
+                <ContentControl Content="{Binding CurrentView}"
+                                IsVisible="{Binding CurrentView, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                Margin="16"/>
+
+                <!-- Default empty state -->
+                <StackPanel VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Spacing="8"
+                            IsVisible="{Binding CurrentView, Converter={x:Static ObjectConverters.IsNull}}">
+                    <TextBlock Text="{Binding Greeting}"
+                               FontSize="22"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center"
+                               Opacity="0.4"/>
+                    <TextBlock Text="Select a section from the sidebar to get started."
+                               FontSize="14"
+                               HorizontalAlignment="Center"
+                               Opacity="0.3"/>
+                </StackPanel>
+            </Panel>
         </Grid>
 
-        <StackPanel Grid.Row="2"
-                    Classes="header"
-                    Orientation="Horizontal">
-            <TextBlock Text="Status"></TextBlock>
-        </StackPanel>
+        <!-- ===== STATUS BAR ===== -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,6">
+            <TextBlock Text="{Binding StatusMessage}"
+                       FontSize="12"
+                       Opacity="0.7"/>
+        </Border>
+
     </Grid>
 </UserControl>

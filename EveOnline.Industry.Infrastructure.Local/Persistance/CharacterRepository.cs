@@ -28,7 +28,9 @@ public class CharacterRepository
     public Task UpsertCharacter(Character character)
     {
         var existingCharacter =
-            _dbContext.Characters.SingleOrDefault(x => x.EsiCharacterId == character.EsiCharacterId);
+            _dbContext.Characters
+                .Include(x => x.AuthToken)
+                .SingleOrDefault(x => x.EsiCharacterId == character.EsiCharacterId);
 
         if (existingCharacter is not null)
         {

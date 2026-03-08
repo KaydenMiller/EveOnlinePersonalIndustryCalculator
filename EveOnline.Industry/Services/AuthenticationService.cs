@@ -25,16 +25,18 @@ public class AuthenticationService
         _authOptions = authOptions.Value;
     }
 
-    public async Task Authenticate(CancellationToken cancellationToken = default)
+    public async Task<string?> Authenticate(CancellationToken cancellationToken = default)
     {
         using var auth = new AuthorizationServer(_browserLauncher, _authOptions.ClientId, _authOptions.Scopes);
         var tokenResponse = await auth.Authorize(cancellationToken);
         if (tokenResponse is null)
-            return;
+            return null;
 
         var tokenData = TokenParser.Parse(tokenResponse.AccessToken);
 
         await StoreAuthenticatedUser(tokenData, tokenResponse);
+
+        return tokenData.Name;
     }
 
     private async Task StoreAuthenticatedUser(TokenData tokenData, TokenResponse tokenResponse)

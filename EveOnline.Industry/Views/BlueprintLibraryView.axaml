@@ -1,8 +1,23 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-             x:Class="EveOnline.Industry.Views.BlueprintLibraryView">
-    Welcome to Avalonia!
+             x:Class="EveOnline.Industry.Views.BlueprintLibraryView"
+             x:DataType="vm:BlueprintLibraryViewModel">
+
+    <Grid Margin="8">
+        <StackPanel VerticalAlignment="Center"
+                    HorizontalAlignment="Center"
+                    Spacing="8">
+            <TextBlock Text="Blueprint Library"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"/>
+            <TextBlock Text="Your blueprints will appear here after syncing."
+                       Opacity="0.5"
+                       HorizontalAlignment="Center"/>
+        </StackPanel>
+    </Grid>
 </UserControl>
