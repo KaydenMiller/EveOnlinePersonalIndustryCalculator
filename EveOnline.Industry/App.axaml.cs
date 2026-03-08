@@ -7,6 +7,7 @@ using System.Reflection;
 using Avalonia.Markup.Xaml;
 using EveOnline.Esi.Client;
 using EveOnline.Esi.Client.Extensions.DependencyInjection;
+using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
@@ -15,6 +16,7 @@ using EveOnline.Industry.Views;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EveOnline.Industry;
@@ -31,23 +33,37 @@ public partial class App : Application
         // If you use CommunityToolkit, line below is needed to remove Avalonia data validation.
         // Without this line you will get duplicate validations from both Avalonia and CT
         BindingPlugins.DataValidators.RemoveAt(0);
-        
+
+        // Configuration
+        var configuration = new ConfigurationBuilder()
+            .AddJsonFile("appsettings.json", optional: false)
+            .Build();
+
         // Register all the services needed for the application to run
         var appVersion = Assembly.GetExecutingAssembly().GetName().Version?.ToString();
         var mainainerEmail = "kaydenmiller1@gmail.com";
         var projectGithub = "https://github.com/KaydenMiller/EveOnline.MarketMonitor";
         var esiClientVersion = Assembly.GetAssembly(typeof(EsiClient))?.GetName().Version?.ToString();
         var userAgent = $"EPIC/{appVersion} ({mainainerEmail}; +{projectGithub}) EveOnline.Esi.Client/{esiClientVersion} ASPDOTNETCORE/9.0";
-        
+
         var services = new ServiceCollection();
-        services.AddEsiClient((provider) =>
+
+        // Auth options from config
+        services.Configure<EveOnlineAuthOptions>(configuration.GetSection("EveOnlineAuth"));
+
+        // Token provider
+        services.AddSingleton<ITokenProvider, EsiTokenProvider>();
+
+        // ESI client with async token provider
+        services.AddEsiClient(async (provider) =>
         {
-            var dbContext = provider.GetRequiredService<LocalDbContext>();
-            var firstCharacter = dbContext.Characters
-                .Include(character => character.AssociatedUser)
-                .FirstOrDefault();
-            return firstCharacter?.AssociatedUser.AccessToken;
+            var tokenProvider = provider.GetRequiredService<ITokenProvider>();
+            return await tokenProvider.GetAccessTokenAsync();
         }, userAgent);
+
+        // Browser launcher
+        services.AddSingleton<IBrowserLauncher, ProcessBrowserLauncher>();
+
         services.AddSingleton<AuthenticationService>();
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
@@ -55,7 +71,7 @@ public partial class App : Application
 
         // Creates a ServiceProvider containing services from the provided IServiceCollection
         var provider = services.BuildServiceProvider();
-        
+
         // Configure database
         var dbContext = provider.GetRequiredService<LocalDbContext>();
         var dbCreator = dbContext.GetService<IRelationalDatabaseCreator>();
@@ -75,11 +91,11 @@ public partial class App : Application
             context.Database.Migrate();
             return true;
         }, null);
-        
+
         var vm = provider.GetRequiredService<MainViewModel>();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Avoid duplicate validations from both Avalonia and the CommunityToolkit. 
+            // Avoid duplicate validations from both Avalonia and the CommunityToolkit.
             // More info: https://docs.avaloniaui.net/docs/guides/development-guides/data-validation#manage-validationplugins
             DisableAvaloniaDataAnnotationValidation();
             desktop.MainWindow = new MainWindow

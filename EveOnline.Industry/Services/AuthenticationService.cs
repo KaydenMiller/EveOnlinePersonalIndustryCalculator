@@ -1,11 +1,10 @@
-﻿using System;
+using System;
+using System.Threading;
 using System.Threading.Tasks;
-using Avalonia.Controls;
-using EveOnline.Esi.Client;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Aggregates;
-using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
+using Microsoft.Extensions.Options;
 using NodaTime;
 
 namespace EveOnline.Industry.Services;
@@ -13,33 +12,38 @@ namespace EveOnline.Industry.Services;
 public class AuthenticationService
 {
     private readonly CharacterRepository _characterRepository;
-    private readonly EsiClient _client;
+    private readonly IBrowserLauncher _browserLauncher;
+    private readonly EveOnlineAuthOptions _authOptions;
 
     public AuthenticationService(
         CharacterRepository characterRepository,
-        EsiClient client)
+        IBrowserLauncher browserLauncher,
+        IOptions<EveOnlineAuthOptions> authOptions)
     {
         _characterRepository = characterRepository;
-        _client = client;
+        _browserLauncher = browserLauncher;
+        _authOptions = authOptions.Value;
     }
-    
-    public async Task Authenticate(TopLevel topLevel)
+
+    public async Task Authenticate(CancellationToken cancellationToken = default)
     {
-        var clientId = "f6e7500f39c14a8693afbc61b7a32e5f";
-        var auth = new AuthorizationServer(topLevel, clientId);
-        var tokenResponse = await auth.Authorize();
-        var tokenData = TokenParser.Parse(tokenResponse!.AccessToken);
+        using var auth = new AuthorizationServer(_browserLauncher, _authOptions.ClientId, _authOptions.Scopes);
+        var tokenResponse = await auth.Authorize(cancellationToken);
+        if (tokenResponse is null)
+            return;
+
+        var tokenData = TokenParser.Parse(tokenResponse.AccessToken);
 
         await StoreAuthenticatedUser(tokenData, tokenResponse);
     }
 
-    public async Task StoreAuthenticatedUser(TokenData tokenData, TokenResponse tokenResponse)
+    private async Task StoreAuthenticatedUser(TokenData tokenData, TokenResponse tokenResponse)
     {
-        var character = new Character()
+        var character = new Character(Guid.CreateVersion7())
         {
             Name = tokenData.Name,
             EsiCharacterId = tokenData.CharacterId,
-            AssociatedUser = new User()
+            AuthToken = new AuthToken()
             {
                 ExpiresAt = Instant.FromUnixTimeSeconds(tokenData.ExpiresAt),
                 IssuedAt = Instant.FromUnixTimeSeconds(tokenData.IssuedAt),

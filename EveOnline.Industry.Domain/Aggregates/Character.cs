@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations.Schema;
+using System.ComponentModel.DataAnnotations.Schema;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Entities.Ids;
 using NodaTime;
@@ -12,8 +12,8 @@ public class Character : AggregateRoot<Guid>
     public CharacterId EsiCharacterId { get; set; }
     [Column("name")]
     public string Name { get; set; }
-    
-    public User AssociatedUser { get; set; }
+
+    public AuthToken AuthToken { get; set; }
 
     public Character()
     {
@@ -21,7 +21,7 @@ public class Character : AggregateRoot<Guid>
 
     public Character(Guid? id = null) : base(id ?? Guid.CreateVersion7())
     {
-    } 
+    }
 
     public void UpdateTokens(
         Instant issuedAt,
@@ -29,29 +29,29 @@ public class Character : AggregateRoot<Guid>
         string accessToken,
         string refreshToken)
     {
-        AssociatedUser.IssuedAt = issuedAt;
-        AssociatedUser.ExpiresAt = expiresAt;
-        AssociatedUser.AccessToken = accessToken;
-        AssociatedUser.RefreshToken = refreshToken;
+        AuthToken.IssuedAt = issuedAt;
+        AuthToken.ExpiresAt = expiresAt;
+        AuthToken.AccessToken = accessToken;
+        AuthToken.RefreshToken = refreshToken;
     }
 }
 
 [Table("user")]
-public class User : Entity<int>
+public class AuthToken : Entity<int>
 {
     [Column("token_expired_at")]
     public Instant ExpiresAt { get; set; }
-    
+
     [Column("token_issued_at")]
     public Instant IssuedAt { get; set; }
-    
+
     [Column("access_token")]
     public string AccessToken { get; set; }
 
     [Column("refresh_token")]
     public string RefreshToken { get; set; }
-    
+
     [Column("character_id")]
-    public int CharacterId { get; set; }
+    public Guid CharacterId { get; set; }
     public Character Character { get; set; }
 }

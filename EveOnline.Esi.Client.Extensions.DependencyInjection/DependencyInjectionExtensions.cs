@@ -1,4 +1,3 @@
-﻿using System.Net.Http.Headers;
 using EveOnline.Esi.Client.Endpoints.Industry;
 using EveOnline.Esi.Client.Endpoints.Market;
 using EveOnline.Esi.Client.Endpoints.Skills;
@@ -18,11 +17,12 @@ public static class DependencyInjectionExtensions
     /// register the appropriate HybridCache services.
     /// </summary>
     /// <param name="services"></param>
-    /// <param name="tokenProvider">The token provider is a function that acquires the access token from whatever mechanism you use to store it</param>
+    /// <param name="tokenProvider">An async function that acquires the access token from whatever mechanism you use to store it</param>
+    /// <param name="userAgent">The user agent string to send with ESI requests</param>
     /// <param name="esiBaseAddressOverride">Defaults to: https://esi.evetech.net</param>
     /// <returns></returns>
-    public static IServiceCollection AddEsiClient(this IServiceCollection services, 
-        Func<IServiceProvider, string?> tokenProvider,
+    public static IServiceCollection AddEsiClient(this IServiceCollection services,
+        Func<IServiceProvider, Task<string?>> tokenProvider,
         string userAgent,
         string? esiBaseAddressOverride = null)
     {
@@ -34,14 +34,10 @@ public static class DependencyInjectionExtensions
                 Expiration = TimeSpan.FromMinutes(5)
             };
         });
-        
-        services.AddTransient<AuthenticationHeaderValue>((provider) =>
-        {
-            var accessToken = tokenProvider.Invoke(provider);
-            return new AuthenticationHeaderValue("Bearer", accessToken);
-        });
+
+        services.AddTransient<BearerTokenHttpClientMiddleware>(provider =>
+            new BearerTokenHttpClientMiddleware(tokenProvider, provider));
         services.AddTransient<PollyLoggerContextInjectionMiddleware<EsiClient>>();
-        services.AddTransient<BearerTokenHttpClientMiddleware>();
 
         services.AddHttpClient("esi", client =>
             {
@@ -51,7 +47,7 @@ public static class DependencyInjectionExtensions
             .AddHttpMessageHandler<PollyLoggerContextInjectionMiddleware<EsiClient>>()
             .AddHttpMessageHandler<BearerTokenHttpClientMiddleware>()
             .AddEsiResilience();
-        
+
         services.AddTransient<IndustryClient>();
         services.AddTransient<MarketClient>();
         services.AddTransient<SkillClient>();

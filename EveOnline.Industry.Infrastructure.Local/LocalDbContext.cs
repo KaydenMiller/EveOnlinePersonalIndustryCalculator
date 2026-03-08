@@ -8,7 +8,7 @@ namespace EveOnline.Industry.Infrastructure.Local;
 public class LocalDbContext : DbContext
 {
     public DbSet<Character> Characters { get; set; }
-    public DbSet<User> Users { get; set; }
+    public DbSet<AuthToken> AuthTokens { get; set; }
 
     public LocalDbContext()
     {
@@ -89,11 +89,12 @@ public class LocalDbContext : DbContext
             .HasIndex(x => x.EsiCharacterId)
             .IsUnique();
         builder.Entity<Character>()
-            .HasOne(x => x.AssociatedUser)
+            .HasOne(x => x.AuthToken)
             .WithOne(x => x.Character)
+            .HasForeignKey<AuthToken>(x => x.CharacterId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Entity<User>()
+        builder.Entity<AuthToken>()
             .HasKey(x => x.Id);
     }
 }

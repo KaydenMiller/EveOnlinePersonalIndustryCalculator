@@ -1,11 +1,10 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Net;
 using System.Text.Json.Serialization;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
-using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using EveOnline.Esi.Client.Authorization;
 using Flurl;
 using Flurl.Http;
@@ -21,47 +20,23 @@ public class TokenResponse
     public string RefreshToken { get; set; }
 }
 
-public class AuthorizationServer
+public class AuthorizationServer : IDisposable
 {
     private readonly string _clientId;
     private readonly string _verifier;
     private readonly string _challenge;
-    private readonly ILauncher _launcher;
-    private HttpListener _listener;
-    private TokenResponse? _tokenResponse = null;
-    private string[] _requiredScopes = [
-        "esi-skills.read_skills.v1",
-        "esi-wallet.read_corporation_wallet.v1",
-        "esi-search.search_structures.v1",
-        "esi-universe.read_structures.v1",
-        "esi-assets.read_assets.v1",
-        "esi-planets.manage_planets.v1",
-        "esi-ui.open_window.v1",
-        "esi-ui.write_waypoint.v1",
-        "esi-markets.structure_markets.v1",
-        "esi-corporations.read_structures.v1",
-        "esi-characters.read_loyalty.v1",
-        "esi-characters.read_agents_research.v1",
-        "esi-industry.read_character_jobs.v1",
-        "esi-markets.read_character_orders.v1",
-        "esi-characters.read_blueprints.v1",
-        "esi-characters.read_corporation_roles.v1",
-        "esi-wallet.read_corporation_wallets.v1",
-        "esi-corporations.read_divisions.v1",
-        "esi-assets.read_corporation_assets.v1",
-        "esi-corporations.read_blueprints.v1",
-        "esi-industry.read_corporation_jobs.v1",
-        "esi-markets.read_corporation_orders.v1",
-        "esi-industry.read_character_mining.v1",
-        "esi-industry.read_corporation_mining.v1",
-        "esi-corporations.read_facilities.v1",
-        "esi-wallet.read_character_wallet.v1",
-    ];
-    
-    public AuthorizationServer(TopLevel topLevel, string clientId)
+    private readonly IBrowserLauncher _browserLauncher;
+    private readonly HttpListener _listener;
+    private readonly string _state;
+    private readonly string[] _requiredScopes;
+    private TokenResponse? _tokenResponse;
+
+    public AuthorizationServer(IBrowserLauncher browserLauncher, string clientId, string[] scopes)
     {
-        _launcher = topLevel.Launcher;
+        _browserLauncher = browserLauncher;
         _clientId = clientId;
+        _requiredScopes = scopes;
+        _state = Guid.NewGuid().ToString();
         _listener = new HttpListener();
         _listener.Prefixes.Add("http://localhost:6789/");
         _listener.AuthenticationSchemes = AuthenticationSchemes.Anonymous;
@@ -69,42 +44,52 @@ public class AuthorizationServer
         _verifier = verifier;
         _challenge = challenge;
     }
-    
-    public async Task<TokenResponse?> Authorize()
+
+    public async Task<TokenResponse?> Authorize(CancellationToken cancellationToken = default)
     {
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCts.Token);
+
         try
         {
             _listener.Start();
-            var handler = Handle();
+            var handler = Handle(linkedCts.Token);
 
             var authorizationEndpoint = "https://login.eveonline.com/v2/oauth/authorize"
                 .AppendQueryParam("response_type", "code")
                 .AppendQueryParam("client_id", _clientId)
                 .AppendQueryParam("redirect_uri", "http://localhost:6789/epic/authorization/callback")
                 .AppendQueryParam("scope", string.Join(" ", _requiredScopes))
-                .AppendQueryParam("state", Guid.NewGuid())
+                .AppendQueryParam("state", _state)
                 .AppendQueryParam("code_challenge", _challenge)
                 .AppendQueryParam("code_challenge_method", "S256")
                 .ToUri();
 
-            await _launcher.LaunchUriAsync(authorizationEndpoint);
+            _browserLauncher.LaunchUri(authorizationEndpoint);
             await handler;
 
             return _tokenResponse;
         }
         finally
         {
-            Stop();
+            _listener.Stop();
         }
     }
-    
-    public async Task Handle()
-    {
-        bool runServer = true;
 
-        while (runServer)
+    private async Task Handle(CancellationToken cancellationToken)
+    {
+        while (true)
         {
-            var context = await _listener.GetContextAsync();
+            HttpListenerContext context;
+            try
+            {
+                context = await _listener.GetContextAsync().WaitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
             var request = context.Request;
             var response = context.Response;
 
@@ -113,23 +98,43 @@ public class AuthorizationServer
             {
                 var url = request.Url!;
                 var queries = HttpUtility.ParseQueryString(url.Query);
-                var pkceCode = queries.Get("code")!;
-                var pkceState = queries.Get("state")!;
-                runServer = false;
+                var pkceCode = queries.Get("code");
+                var returnedState = queries.Get("state");
 
-                var streamWriter = new StreamWriter(response.OutputStream);
-                await streamWriter.WriteAsync("""
-                                              <html>
-                                                  <head>
-                                                      <title>EPIC: Success</title>
-                                                  </head>
-                                                  <body>
-                                                      <h1>SUCCESSFULLY LOGGED IN</h1>
-                                                  </body>
-                                              </html>
-                                              """);
+                if (returnedState != _state)
+                {
+                    response.StatusCode = 400;
+                    response.ContentType = "text/html";
+                    await using (var sw = new StreamWriter(response.OutputStream))
+                    {
+                        await sw.WriteAsync("<html><body><h1>Authentication failed: invalid state parameter</h1></body></html>");
+                    }
+                    response.Close();
+                    return;
+                }
 
-                await GetToken(pkceCode);
+                response.ContentType = "text/html";
+                await using (var streamWriter = new StreamWriter(response.OutputStream))
+                {
+                    await streamWriter.WriteAsync("""
+                                                  <html>
+                                                      <head>
+                                                          <title>EPIC: Success</title>
+                                                      </head>
+                                                      <body>
+                                                          <h1>SUCCESSFULLY LOGGED IN</h1>
+                                                      </body>
+                                                  </html>
+                                                  """);
+                }
+                response.Close();
+
+                if (pkceCode is not null)
+                {
+                    await GetToken(pkceCode);
+                }
+
+                return;
             }
         }
     }
@@ -145,14 +150,12 @@ public class AuthorizationServer
                 code_verifier = _verifier
             });
 
-        var value = await tokenResponse.GetStringAsync();
-
         var result = await tokenResponse.GetJsonAsync<TokenResponse>();
         _tokenResponse = result;
     }
 
-    private void Stop()
+    public void Dispose()
     {
-        _listener.Stop();
+        ((IDisposable)_listener).Dispose();
     }
 }

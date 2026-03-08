@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -17,7 +17,7 @@ public class TokenData
 
     [JsonPropertyName("exp")]
     public long ExpiresAt { get; set; }
-    
+
     [JsonPropertyName("iat")]
     public long IssuedAt { get; set; }
 
@@ -32,7 +32,7 @@ public class TokenData
             {
                 return _characterId.Value;
             }
-            
+
             var value = Subject.Split(':').Last();
             var characterId = new CharacterId(long.Parse(value));
             _characterId = characterId;
@@ -47,36 +47,35 @@ public static class TokenParser
     public static TokenData Parse(string token)
     {
         var tokenParts = token.Split('.');
-        var header = tokenParts[0];
+        if (tokenParts.Length < 3)
+            throw new TokenParsingException("Invalid JWT token format: expected 3 parts separated by '.'");
+
         var body = tokenParts[1];
-        var signature = tokenParts[2];
 
         byte[] jsonBytes;
-
         try
         {
-            jsonBytes = Convert.FromBase64String(body);
+            // Convert Base64URL to standard Base64
+            var base64 = body.Replace('-', '+').Replace('_', '/');
+            // Add padding
+            switch (base64.Length % 4)
+            {
+                case 2: base64 += "=="; break;
+                case 3: base64 += "="; break;
+            }
+            jsonBytes = Convert.FromBase64String(base64);
         }
-        catch
+        catch (FormatException ex)
         {
-            try
-            {
-                body += "=";
-                jsonBytes = Convert.FromBase64String(body);
-            }
-            catch
-            {
-                body += "=";
-                jsonBytes = Convert.FromBase64String(body);
-            }
+            throw new TokenParsingException("Failed to decode JWT payload from Base64", ex);
         }
-        
+
         var json = Encoding.UTF8.GetString(jsonBytes);
 
         var data = JsonSerializer.Deserialize<TokenData>(json);
 
         if (data is null)
-            throw new Exception("Something went wrong parsing the token");
+            throw new TokenParsingException("Failed to deserialize JWT payload into TokenData");
 
         return data;
     }

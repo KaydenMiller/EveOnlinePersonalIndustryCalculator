@@ -34,10 +34,10 @@ public class CharacterRepository
         {
             // the character and associated user already exists
             existingCharacter.UpdateTokens(
-                character.AssociatedUser.IssuedAt,
-                character.AssociatedUser.ExpiresAt,
-                character.AssociatedUser.AccessToken,
-                character.AssociatedUser.RefreshToken);
+                character.AuthToken.IssuedAt,
+                character.AuthToken.ExpiresAt,
+                character.AuthToken.AccessToken,
+                character.AuthToken.RefreshToken);
         }
         else
         {
