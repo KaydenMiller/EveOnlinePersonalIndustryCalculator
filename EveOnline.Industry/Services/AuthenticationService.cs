@@ -5,6 +5,7 @@ using EveOnline.Core.Ids;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
+using Flurl.Http;
 using Microsoft.Extensions.Options;
 using NodaTime;
 
@@ -24,6 +25,51 @@ public class AuthenticationService
         _characterRepository = characterRepository;
         _browserLauncher = browserLauncher;
         _authOptions = authOptions.Value;
+    }
+
+    public async Task<AuthenticationResult?> TryRestoreSession(CancellationToken cancellationToken = default)
+    {
+        var characters = await _characterRepository.GetCharacters();
+        if (characters.Count == 0)
+            return null;
+
+        var character = characters[0];
+        var authToken = character.AuthToken;
+        if (authToken is null)
+            return null;
+
+        var now = SystemClock.Instance.GetCurrentInstant();
+
+        // Access token still valid
+        if (now < authToken.ExpiresAt - Duration.FromSeconds(60))
+            return new AuthenticationResult(character.Name, character.EsiCharacterId);
+
+        // Try refresh
+        if (string.IsNullOrEmpty(authToken.RefreshToken))
+            return null;
+
+        try
+        {
+            var refreshResponse = await "https://login.eveonline.com/v2/oauth/token"
+                .PostUrlEncodedAsync(new
+                {
+                    grant_type = "refresh_token",
+                    refresh_token = authToken.RefreshToken,
+                    client_id = _authOptions.ClientId
+                }, cancellationToken: cancellationToken);
+
+            var tokenResponse = await refreshResponse.GetJsonAsync<TokenResponse>();
+            var tokenData = TokenParser.Parse(tokenResponse.AccessToken);
+
+            await StoreAuthenticatedUser(tokenData, tokenResponse);
+
+            return new AuthenticationResult(tokenData.Name, tokenData.CharacterId);
+        }
+        catch
+        {
+            // Refresh failed — user must log in again
+            return null;
+        }
     }
 
     public async Task<AuthenticationResult?> Authenticate(CancellationToken cancellationToken = default)

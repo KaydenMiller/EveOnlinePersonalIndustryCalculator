@@ -16,7 +16,7 @@ public class CharacterRepository
 
     public Task<List<Character>> GetCharacters()
     {
-        return _dbContext.Characters.ToListAsync();
+        return _dbContext.Characters.Include(x => x.AuthToken).ToListAsync();
     }
 
     public Task<Character?> GetCharacter(CharacterId id)

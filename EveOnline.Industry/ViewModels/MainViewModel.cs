@@ -57,6 +57,32 @@ public partial class MainViewModel : ViewModelBase
         _authentication = authentication;
         _structureSettings = structureSettings;
         InitializeNavigation();
+        _ = TryRestoreSession();
+    }
+
+    private async Task TryRestoreSession()
+    {
+        try
+        {
+            StatusMessage = "Restoring session...";
+            var result = await _authentication.TryRestoreSession();
+
+            if (result is not null)
+            {
+                CharacterName = result.Name;
+                _authenticatedCharacterId = result.CharacterId;
+                IsAuthenticated = true;
+                StatusMessage = $"Logged in as {result.Name}";
+            }
+            else
+            {
+                StatusMessage = "Ready";
+            }
+        }
+        catch
+        {
+            StatusMessage = "Ready";
+        }
     }
 
     private void InitializeNavigation()
