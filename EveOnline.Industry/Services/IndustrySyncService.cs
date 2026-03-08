@@ -1,6 +1,6 @@
 ﻿using System.Linq;
 using System.Threading.Tasks;
-using EveOnline.Domain;
+using EveOnline.Industry.StaticData.Infrastructure;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Infrastructure.Local;
 

@@ -16,7 +16,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\EveOnline.Esi.Core\EveOnline.Esi.Core.csproj" />
+      <ProjectReference Include="..\EveOnline.Core\EveOnline.Core.csproj" />
     </ItemGroup>
 
 </Project>

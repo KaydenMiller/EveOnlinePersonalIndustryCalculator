@@ -28,7 +28,7 @@
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\EveOnline.Domain\EveOnline.Domain.csproj" />
+      <ProjectReference Include="..\EveOnline.Industry.StaticData.Infrastructure\EveOnline.Industry.StaticData.Infrastructure.csproj" />
       <ProjectReference Include="..\EveOnline.Esi.Client.Extensions.DependencyInjection\EveOnline.Esi.Client.Extensions.DependencyInjection.csproj" />
       <ProjectReference Include="..\EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj" />
     </ItemGroup>

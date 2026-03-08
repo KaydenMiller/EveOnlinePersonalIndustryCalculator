@@ -7,21 +7,21 @@
     </PropertyGroup>
 
     <ItemGroup>
-      <Folder Include="Endpoints\Character\" />
-      <Folder Include="Endpoints\Search\" />
+        <Folder Include="Endpoints\Character\"/>
+        <Folder Include="Endpoints\Search\"/>
     </ItemGroup>
 
     <ItemGroup>
-      <PackageReference Include="Flurl.Http" />
-      <PackageReference Include="Microsoft.Extensions.Caching.Hybrid" />
-      <PackageReference Include="Microsoft.Extensions.Http" />
-      <PackageReference Include="Microsoft.Extensions.Http.Polly" />
-      <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
-      <PackageReference Include="NodaTime" />
+        <PackageReference Include="Flurl.Http"/>
+        <PackageReference Include="Microsoft.Extensions.Caching.Hybrid"/>
+        <PackageReference Include="Microsoft.Extensions.Http"/>
+        <PackageReference Include="Microsoft.Extensions.Http.Polly"/>
+        <PackageReference Include="Microsoft.Extensions.Http.Resilience"/>
+        <PackageReference Include="NodaTime"/>
     </ItemGroup>
 
     <ItemGroup>
-      <ProjectReference Include="..\EveOnline.Esi.Core\EveOnline.Esi.Core.csproj" />
+        <ProjectReference Include="..\EveOnline.Core\EveOnline.Core.csproj" />
     </ItemGroup>
 
 </Project>

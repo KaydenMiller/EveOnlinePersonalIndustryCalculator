@@ -1,4 +1,4 @@
-﻿using EveOnline.Esi.Core.Ids;
+﻿using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
 using Microsoft.EntityFrameworkCore;
 

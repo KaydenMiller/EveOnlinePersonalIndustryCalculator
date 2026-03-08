@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Reflection;
 using EveOnline.Esi.Client.Endpoints.Market.Models;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 
 namespace EveOnline.Esi.Client;
 

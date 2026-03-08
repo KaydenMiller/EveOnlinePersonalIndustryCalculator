@@ -1,6 +1,6 @@
 ﻿using System.Net.Http.Json;
 using EveOnline.Esi.Client.Endpoints.Wallet.Models;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 using Flurl;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;

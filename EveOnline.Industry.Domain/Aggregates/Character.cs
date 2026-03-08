@@ -1,12 +1,12 @@
 ﻿using System.ComponentModel.DataAnnotations.Schema;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Entities.Ids;
 using NodaTime;
 
 namespace EveOnline.Industry.Domain.Aggregates;
 
 [Table("characters")]
-public class Character : AggregateRoot<int>
+public class Character : AggregateRoot<Guid>
 {
     [Column("character_id")]
     public CharacterId EsiCharacterId { get; set; }
@@ -15,7 +15,19 @@ public class Character : AggregateRoot<int>
     
     public User AssociatedUser { get; set; }
 
-    public void UpdateTokens(Instant issuedAt, Instant expiresAt, string accessToken, string refreshToken)
+    public Character()
+    {
+    }
+
+    public Character(Guid? id = null) : base(id ?? Guid.CreateVersion7())
+    {
+    } 
+
+    public void UpdateTokens(
+        Instant issuedAt,
+        Instant expiresAt,
+        string accessToken,
+        string refreshToken)
     {
         AssociatedUser.IssuedAt = issuedAt;
         AssociatedUser.ExpiresAt = expiresAt;

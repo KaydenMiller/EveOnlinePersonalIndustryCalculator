@@ -1,5 +1,5 @@
 ﻿using System.Text.Json.Serialization;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 using NodaTime;
 
 namespace EveOnline.Esi.Client.Endpoints.Market.Models;

@@ -3,7 +3,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 
 namespace EveOnline.Industry.Authentication;
 

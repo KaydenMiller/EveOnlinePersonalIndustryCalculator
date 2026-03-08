@@ -1,5 +1,5 @@
 ﻿using EveOnline.Esi.Client.Endpoints.Skills.Models;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;

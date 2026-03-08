@@ -1,0 +1,1 @@
+dotnet ef dbcontext scaffold "Data Source=..\EveOnline.Industry\Assets\sde\evedata.sqlite" Microsoft.EntityFrameworkCore.Sqlite -s ..\EveOnline.Industry.Infrastructure.DummyExecutable\ -c EveOnlineDbContext --output-dir "./Entities" --force

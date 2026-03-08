@@ -15,8 +15,13 @@ public abstract class Entity<TId> where TId : struct, IEquatable<TId>
     [Column("updated_at")]
     public Instant UpdatedAt { get; protected set; }
 
-    protected Entity()
+    public Entity()
     {
+    }
+
+    protected Entity(TId id)
+    {
+        Id = id;
         var creationTimestamp = DateTimeOffset.UtcNow.ToInstant();
         CreatedAt = creationTimestamp;
         UpdatedAt = creationTimestamp;

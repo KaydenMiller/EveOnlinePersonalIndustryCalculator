@@ -1,6 +1,6 @@
 ﻿using EveOnline.Esi.Client.Endpoints.Market.Models;
 using EveOnline.Esi.Client.Exceptions;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;

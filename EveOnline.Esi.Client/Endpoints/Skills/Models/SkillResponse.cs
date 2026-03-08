@@ -1,5 +1,5 @@
 ﻿using System.Text.Json.Serialization;
-using EveOnline.Esi.Core.Ids;
+using EveOnline.Core.Ids;
 
 namespace EveOnline.Esi.Client.Endpoints.Skills.Models;
 
