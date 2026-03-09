@@ -133,8 +133,19 @@ public partial class MainViewModel : ViewModelBase
 
         _allNavigationItems.Add(new NavigationItem
         {
+            Label = "Market Compare",
+            RequiresAuthentication = true,
+            Factory = () => _preferencesService is not null && _marketRepository is not null
+                ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _marketSyncService)
+                : new MarketComparisonViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
             Label = "Settings",
-            Factory = () => new SettingsViewModel(_structureSettings, _themeService)
+            Factory = () => _esi is not null && _authenticatedCharacterId is not null
+                ? new SettingsViewModel(_structureSettings, _themeService, _esi, _authenticatedCharacterId.Value)
+                : new SettingsViewModel(_structureSettings, _themeService)
         });
 
         RefreshNavigationItems();

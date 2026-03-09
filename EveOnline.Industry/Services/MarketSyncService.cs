@@ -144,7 +144,7 @@ public sealed class MarketSyncService
                 var typeInfos = await _sdeDb.InvTypes
                     .AsNoTracking()
                     .Where(t => typeIds.Contains(t.TypeId))
-                    .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId })
+                    .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId, t.Volume })
                     .ToDictionaryAsync(t => t.TypeId, cancellationToken);
 
                 // Build domain aggregate
@@ -156,6 +156,7 @@ public sealed class MarketSyncService
                     var info = typeInfos.GetValueOrDefault(typeId);
                     var typeName = info?.TypeName ?? $"Unknown ({typeId})";
                     var mgId = info?.MarketGroupId;
+                    var volume = info?.Volume;
                     var pathSegments = mgId.HasValue
                         ? GetPathSegments(mgId.Value, marketGroups, pathCache)
                         : ["Unknown"];
@@ -171,15 +172,23 @@ public sealed class MarketSyncService
                         locationId: order.LocationId.Value,
                         range: order.Range.ToString());
 
-                    market.AddOrder(typeId, typeName, pathSegments, orderInfo);
+                    market.AddOrder(typeId, typeName, pathSegments, orderInfo, volume);
                 }
 
-                // Persist to database
-                var savePercent = saveStart + saveBudget * structureIndex / structures.Count;
-                progress?.Report((savePercent,
-                    $"Saving {structure.Name} ({market.TotalOrderCount} orders)..."));
+                // Persist to database with per-batch progress
+                var structureSaveStart = saveStart + saveBudget * structureIndex / structures.Count;
+                var structureSaveBudget = saveBudget / structures.Count;
 
-                await _repository.ReplaceAsync(market);
+                var saveProgress = new Progress<(int completed, int total)>(p =>
+                {
+                    var pct = structureSaveStart + structureSaveBudget * p.completed / p.total;
+                    progress?.Report((pct,
+                        $"Saving {structure.Name}: {p.completed}/{p.total} items..."));
+                });
+
+                // Run on thread pool — SQLite async is synchronous under the hood,
+                // which blocks the UI thread and prevents Progress<T> callbacks from processing.
+                await Task.Run(() => _repository.ReplaceAsync(market, saveProgress));
 
                 _logger.LogInformation(
                     "Synced {StructureName}: {OrderCount} orders across {ItemCount} item types",

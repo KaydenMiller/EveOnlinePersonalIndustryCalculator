@@ -132,6 +132,9 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
 
+                    b.Property<double?>("Volume")
+                        .HasColumnType("REAL");
+
                     b.HasKey("Id");
 
                     b.HasIndex("StructureId");

@@ -16,6 +16,9 @@ public sealed class MarketItem : Entity<int>
     public long TypeId { get; set; }
     public string TypeName { get; set; } = string.Empty;
 
+    /// <summary>Item volume in m³ per unit, from the SDE.</summary>
+    public double? Volume { get; set; }
+
     /// <summary>Market group category path stored as pipe-delimited string for SQLite.</summary>
     public string CategoryPathRaw { get; set; } = string.Empty;
 
@@ -53,12 +56,13 @@ public sealed class MarketItem : Entity<int>
     {
     }
 
-    public MarketItem(long typeId, string typeName, string[] categoryPath, StructureId structureId)
+    public MarketItem(long typeId, string typeName, string[] categoryPath, StructureId structureId, double? volume = null)
     {
         TypeId = typeId;
         TypeName = typeName;
         CategoryPathRaw = string.Join('|', categoryPath);
         StructureId = structureId;
+        Volume = volume;
     }
 
     internal void AddOrder(OrderInfo order)

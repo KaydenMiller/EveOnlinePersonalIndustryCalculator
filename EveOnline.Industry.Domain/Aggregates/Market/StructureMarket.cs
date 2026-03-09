@@ -37,12 +37,12 @@ public sealed class StructureMarket : AggregateRoot<StructureId>
     /// <summary>
     /// Adds an order to the appropriate market item, creating the item if it does not exist.
     /// </summary>
-    public void AddOrder(long typeId, string typeName, string[] categoryPath, OrderInfo order)
+    public void AddOrder(long typeId, string typeName, string[] categoryPath, OrderInfo order, double? volume = null)
     {
         var item = _items.FirstOrDefault(i => i.TypeId == typeId);
         if (item is null)
         {
-            item = new MarketItem(typeId, typeName, categoryPath, Id);
+            item = new MarketItem(typeId, typeName, categoryPath, Id, volume);
             _items.Add(item);
         }
 

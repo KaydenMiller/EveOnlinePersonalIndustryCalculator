@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(dotnet build:*)"
+      "Bash(dotnet build:*)",
+      "WebSearch",
+      "WebFetch(domain:eveguru.online)",
+      "WebFetch(domain:forums.eveonline.com)"
     ]
   }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using EveOnline.Industry.ViewModels;
 using Serilog;
 
 namespace EveOnline.Industry.Services;
@@ -26,6 +27,24 @@ public class UserPreferences
     // Known structures
     public List<SavedStructure> Structures { get; set; } = [];
     public long? DefaultStructureId { get; set; }
+
+    // Market comparison
+    public MarketComparisonFilterSettings ComparisonFilters { get; set; } = new();
+    public List<long> ExcludedTypeIds { get; set; } = [];
+
+    // Comparison column visibility
+    public bool ShowCompIconColumn { get; set; } = true;
+    public bool ShowCompCategoryColumn { get; set; } = true;
+    public bool ShowCompItemColumn { get; set; } = true;
+    public bool ShowCompSourceSellColumn { get; set; } = true;
+    public bool ShowCompSourceBuyColumn { get; set; } = true;
+    public bool ShowCompSourceVolumeColumn { get; set; } = true;
+    public bool ShowCompDestSellColumn { get; set; } = true;
+    public bool ShowCompDestBuyColumn { get; set; } = true;
+    public bool ShowCompDestVolumeColumn { get; set; } = true;
+    public bool ShowCompVolumeM3Column { get; set; } = true;
+    public bool ShowCompMarginColumn { get; set; } = true;
+    public bool ShowCompMarginPctColumn { get; set; } = true;
 }
 
 public class SavedStructure

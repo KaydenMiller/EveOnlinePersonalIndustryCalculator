@@ -8,7 +8,6 @@
 
     <ItemGroup>
         <Folder Include="Endpoints\Character\"/>
-        <Folder Include="Endpoints\Search\"/>
     </ItemGroup>
 
     <ItemGroup>

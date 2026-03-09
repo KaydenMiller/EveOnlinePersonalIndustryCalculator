@@ -177,7 +177,7 @@ public class MarketClient : EsiClientBase
             var response = await Client
                 .Request()
                 .AppendPathSegment("markets")
-                .AppendPathSegment("structure")
+                .AppendPathSegment("structures")
                 .AppendPathSegment(structureId)
                 .AppendQueryParam("page", page)
                 .WithIfNoneMatchHeader(hash)
@@ -217,7 +217,7 @@ public class MarketClient : EsiClientBase
             var response = await Client
                 .Request()
                 .AppendPathSegment("markets")
-                .AppendPathSegment("structure")
+                .AppendPathSegment("structures")
                 .AppendPathSegment(structureId)
                 .AppendQueryParam("page", 1)
                 .WithIfNoneMatchHeader(hash)

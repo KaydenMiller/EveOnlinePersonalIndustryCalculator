@@ -1,0 +1,238 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+             x:Class="EveOnline.Industry.Views.MarketComparisonView"
+             x:DataType="vm:MarketComparisonViewModel">
+
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+
+        <!-- Row 0 — Header: structure selectors + actions -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Market Compare"
+                           FontSize="24"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Source" FontSize="11" Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding Structures}"
+                              SelectedItem="{Binding SourceStructure}"
+                              MinWidth="280"
+                              VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:KnownStructure">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <Button Content="Swap"
+                        Command="{Binding SwapStructuresCommand}"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,0,0"/>
+
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Destination" FontSize="11" Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding Structures}"
+                              SelectedItem="{Binding DestStructure}"
+                              MinWidth="280"
+                              VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:KnownStructure">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <Button Content="Compare"
+                        Command="{Binding CompareCommand}"
+                        IsEnabled="{Binding !IsLoading}"
+                        VerticalAlignment="Bottom"/>
+
+                <Button Content="Columns" VerticalAlignment="Bottom">
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedLeft">
+                            <StackPanel Spacing="4" MinWidth="160">
+                                <CheckBox Content="Icon" IsChecked="{Binding ShowIconColumn}"/>
+                                <CheckBox Content="Category" IsChecked="{Binding ShowCategoryColumn}"/>
+                                <CheckBox Content="Item" IsChecked="{Binding ShowItemColumn}"/>
+                                <CheckBox Content="Source Sell" IsChecked="{Binding ShowSourceSellColumn}"/>
+                                <CheckBox Content="Source Buy" IsChecked="{Binding ShowSourceBuyColumn}"/>
+                                <CheckBox Content="Source Volume" IsChecked="{Binding ShowSourceVolumeColumn}"/>
+                                <CheckBox Content="Dest Sell" IsChecked="{Binding ShowDestSellColumn}"/>
+                                <CheckBox Content="Dest Buy" IsChecked="{Binding ShowDestBuyColumn}"/>
+                                <CheckBox Content="Dest Volume" IsChecked="{Binding ShowDestVolumeColumn}"/>
+                                <CheckBox Content="Volume (m³)" IsChecked="{Binding ShowVolumeM3Column}"/>
+                                <CheckBox Content="Margin" IsChecked="{Binding ShowMarginColumn}"/>
+                                <CheckBox Content="Margin %" IsChecked="{Binding ShowMarginPctColumn}"/>
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+
+                <ProgressBar IsIndeterminate="True"
+                             IsVisible="{Binding IsLoading}"
+                             Width="120"
+                             VerticalAlignment="Bottom"
+                             Margin="0,0,0,4"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Row 1 — Search -->
+        <TextBox Grid.Row="1"
+                 Watermark="Search by name or category..."
+                 Text="{Binding SearchText, Mode=TwoWay}"
+                 MaxWidth="400"
+                 HorizontalAlignment="Left"
+                 Margin="0,0,0,8"/>
+
+        <!-- Row 2 — Filters (collapsible) -->
+        <Expander Grid.Row="2" Header="Filters" IsExpanded="False" Margin="0,0,0,8">
+            <StackPanel Spacing="8" Margin="8">
+                <WrapPanel Orientation="Horizontal">
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Min Sell Price" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinSellPriceText, Mode=TwoWay}"
+                                 Watermark="e.g. 1000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Sell Price" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxSellPriceText, Mode=TwoWay}"
+                                 Watermark="e.g. 1000000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Min Sell Volume" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinSellVolumeText, Mode=TwoWay}"
+                                 Watermark="e.g. 100"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Sell Volume" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxSellVolumeText, Mode=TwoWay}"
+                                 Watermark="e.g. 10000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Min Margin (ISK)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinMarginText, Mode=TwoWay}"
+                                 Watermark="e.g. 1000000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Margin (ISK)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxMarginText, Mode=TwoWay}"
+                                 Watermark="e.g. 100000000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Min Margin %" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinMarginPercentText, Mode=TwoWay}"
+                                 Watermark="e.g. 5"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Margin %" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxMarginPercentText, Mode=TwoWay}"
+                                 Watermark="e.g. 50"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Min Vol (m³)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinVolumeText, Mode=TwoWay}"
+                                 Watermark="e.g. 0.01"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Vol (m³)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxVolumeText, Mode=TwoWay}"
+                                 Watermark="e.g. 1000"
+                                 Width="120"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2" Margin="0,0,16,8">
+                        <TextBlock Text="Max Results" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MaxResultsText, Mode=TwoWay}"
+                                 Watermark="500"
+                                 Width="80"/>
+                    </StackPanel>
+                </WrapPanel>
+                <Button Content="Clear Filters"
+                        Command="{Binding ClearFiltersCommand}"
+                        HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Expander>
+
+        <!-- Row 3 — DataGrid -->
+        <DataGrid Grid.Row="3"
+                  x:Name="ComparisonGrid"
+                  x:CompileBindings="False"
+                  ItemsSource="{Binding ResultsView}"
+                  IsReadOnly="True"
+                  AutoGenerateColumns="False"
+                  CanUserResizeColumns="True"
+                  CanUserSortColumns="True"
+                  GridLinesVisibility="Horizontal"
+                  BorderThickness="1"
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False"
+                                        IsVisible="{Binding Data.ShowIconColumn, Source={StaticResource Proxy}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Image Width="32" Height="32"
+                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="200"
+                                   IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="200"
+                                   IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Src Sell" Binding="{Binding SourceBestSell, StringFormat={}{0:#\,##0.00}}" Width="120"
+                                   IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Src Buy" Binding="{Binding SourceBestBuy, StringFormat={}{0:#\,##0.00}}" Width="120"
+                                   IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Src Vol" Binding="{Binding SourceSellVolume, StringFormat={}{0:#\,##0}}" Width="80"
+                                   IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Dst Sell" Binding="{Binding DestBestSell, StringFormat={}{0:#\,##0.00}}" Width="120"
+                                   IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Dst Buy" Binding="{Binding DestBestBuy, StringFormat={}{0:#\,##0.00}}" Width="120"
+                                   IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Dst Vol" Binding="{Binding DestSellVolume, StringFormat={}{0:#\,##0}}" Width="80"
+                                   IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="m³" Binding="{Binding Volume, StringFormat={}{0:#\,##0.##}}" Width="80"
+                                   IsVisible="{Binding Data.ShowVolumeM3Column, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Margin (ISK)" Binding="{Binding Margin, StringFormat={}{0:#\,##0.00}}" Width="130"
+                                   IsVisible="{Binding Data.ShowMarginColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Margin %" Binding="{Binding MarginPercent, StringFormat={}{0:F2}}" Width="90"
+                                   IsVisible="{Binding Data.ShowMarginPctColumn, Source={StaticResource Proxy}}"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Row 4 — Status bar -->
+        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusText}"
+                       IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Opacity="0.7"/>
+            <TextBlock Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="Red"/>
+        </StackPanel>
+    </Grid>
+</UserControl>
