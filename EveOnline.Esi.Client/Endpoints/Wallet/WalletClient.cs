@@ -29,7 +29,7 @@ public class WalletClient : EsiClientBase
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-wallet-balance";
-        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
 
@@ -66,7 +66,7 @@ public class WalletClient : EsiClientBase
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-wallet-journal";
-        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
 

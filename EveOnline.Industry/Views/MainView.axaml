@@ -155,9 +155,21 @@
                 BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="16,6">
-            <TextBlock Text="{Binding StatusMessage}"
-                       FontSize="12"
-                       Opacity="0.7"/>
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding StatusMessage}"
+                           FontSize="12"
+                           Opacity="0.7"
+                           VerticalAlignment="Center"/>
+                <ProgressBar Grid.Column="1"
+                             Minimum="0"
+                             Maximum="100"
+                             Value="{Binding SyncProgress}"
+                             IsVisible="{Binding IsSyncing}"
+                             Width="200"
+                             Height="12"
+                             VerticalAlignment="Center"
+                             Margin="12,0,0,0"/>
+            </Grid>
         </Border>
 
     </Grid>

@@ -27,7 +27,7 @@ public class SkillClient : EsiClientBase
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-skills";
-        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
             var result = await Client

@@ -9,6 +9,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Esi.Client;
 using EveOnline.Esi.Client.Endpoints.Market.Models;
+using EveOnline.Industry.Domain.Aggregates.Market;
+using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
 using InvMarketGroup = EveOnline.Industry.StaticData.Infrastructure.Entities.InvMarketGroup;
@@ -18,7 +20,6 @@ namespace EveOnline.Industry.ViewModels;
 
 public class MarketOrderRow
 {
-    public MarketOrder Order { get; }
     public string TypeName { get; }
 
     /// <summary>Top-level market category, e.g. "Ammunition &amp; Charges". Used as the outer group key.</summary>
@@ -30,21 +31,54 @@ public class MarketOrderRow
     /// <summary>Leaf market group name shown in the Category column, e.g. "Small".</summary>
     public string LeafCategory { get; }
 
-    public string IconUrl => $"https://images.evetech.net/types/{Order.MarketGroupId.Value}/icon?size=32";
+    public long TypeId { get; }
+    public string IconUrl { get; }
+    public int Duration { get; }
+    public bool IsBuyOrder { get; }
+    public DateTimeOffset IssuedAtDate { get; }
+    public long LocationId { get; }
+    public double PerUnitPrice { get; }
+    public string Range { get; }
+    public long VolumeRemaining { get; }
+    public long VolumeTotal { get; }
 
-    public int Duration => Order.Duration;
-    public bool IsBuyOrder => Order.IsBuyOrder;
-    public DateTimeOffset IssuedAtDate => Order.IssuedAtDate;
-    public long LocationId => Order.LocationId.Value;
-    public double PerUnitPrice => Order.PerUnitPrice;
-    public string Range => Order.Range.ToString();
-    public long VolumeRemaining => Order.VolumeRemaining;
-    public long VolumeTotal => Order.VolumeTotal;
-
+    /// <summary>Construct from ESI MarketOrder (single-page browsing fallback).</summary>
     public MarketOrderRow(MarketOrder order, string typeName, string[] pathSegments)
     {
-        Order = order;
         TypeName = typeName;
+        TypeId = order.MarketGroupId.Value;
+        IconUrl = $"https://images.evetech.net/types/{order.MarketGroupId.Value}/icon?size=32";
+        Duration = order.Duration;
+        IsBuyOrder = order.IsBuyOrder;
+        IssuedAtDate = order.IssuedAtDate;
+        LocationId = order.LocationId.Value;
+        PerUnitPrice = order.PerUnitPrice;
+        Range = order.Range.ToString();
+        VolumeRemaining = order.VolumeRemaining;
+        VolumeTotal = order.VolumeTotal;
+        RootCategory = pathSegments.Length > 0 ? pathSegments[0] : "Unknown";
+        SubPath = pathSegments.Length > 1
+            ? string.Join(" / ", pathSegments.Skip(1))
+            : RootCategory;
+        LeafCategory = pathSegments.Length > 0 ? pathSegments[^1] : "Unknown";
+    }
+
+    /// <summary>Construct from persisted domain entities (loaded from DB).</summary>
+    public MarketOrderRow(OrderInfo order, MarketItem item)
+    {
+        TypeName = item.TypeName;
+        TypeId = item.TypeId;
+        IconUrl = $"https://images.evetech.net/types/{item.TypeId}/icon?size=32";
+        Duration = order.Duration;
+        IsBuyOrder = order.IsBuyOrder;
+        IssuedAtDate = order.IssuedAt;
+        LocationId = order.LocationId;
+        PerUnitPrice = order.Price;
+        Range = order.Range;
+        VolumeRemaining = order.VolumeRemaining;
+        VolumeTotal = order.VolumeTotal;
+
+        var pathSegments = item.CategoryPath;
         RootCategory = pathSegments.Length > 0 ? pathSegments[0] : "Unknown";
         SubPath = pathSegments.Length > 1
             ? string.Join(" / ", pathSegments.Skip(1))
@@ -59,6 +93,8 @@ public partial class StructureOrdersViewModel : ViewModelBase
     private readonly StructureSettingsService _structureSettings;
     private readonly EveOnlineDbContext _sdeDb;
     private readonly UserPreferencesService? _preferencesService;
+    private readonly MarketSyncService? _syncService;
+    private readonly StructureMarketRepository? _repository;
 
     private Dictionary<int, InvMarketGroup>? _marketGroups;
     private readonly Dictionary<int, string[]> _pathSegmentsCache = new();
@@ -77,6 +113,15 @@ public partial class StructureOrdersViewModel : ViewModelBase
 
     [ObservableProperty]
     private DataGridCollectionView? _ordersView;
+
+    [ObservableProperty]
+    private string? _searchText;
+
+    /// <summary>
+    /// True when showing synced data (all pages); hides pagination controls.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isShowingSyncedData;
 
     [ObservableProperty] private bool _showIconColumn = true;
     [ObservableProperty] private bool _showCategoryColumn = true;
@@ -100,12 +145,20 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _sdeDb = sdeDb;
     }
 
-    public StructureOrdersViewModel(EsiClient esi, StructureSettingsService structureSettings, EveOnlineDbContext sdeDb, UserPreferencesService preferencesService)
+    public StructureOrdersViewModel(
+        EsiClient esi,
+        StructureSettingsService structureSettings,
+        EveOnlineDbContext sdeDb,
+        UserPreferencesService preferencesService,
+        StructureMarketRepository repository,
+        MarketSyncService? syncService = null)
     {
         _esi = esi;
         _structureSettings = structureSettings;
         _sdeDb = sdeDb;
         _preferencesService = preferencesService;
+        _repository = repository;
+        _syncService = syncService;
 
         var prefs = preferencesService.Preferences;
         _showIconColumn = prefs.ShowIconColumn;
@@ -118,6 +171,26 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _showRangeColumn = prefs.ShowRangeColumn;
         _showIssuedColumn = prefs.ShowIssuedColumn;
         _showDaysColumn = prefs.ShowDaysColumn;
+
+        if (syncService is not null)
+        {
+            syncService.SyncCompleted += OnSyncCompleted;
+        }
+
+        // Auto-select the default structure (triggers OnSelectedStructureChanged → LoadOrders)
+        if (structureSettings.DefaultStructure is not null)
+        {
+            SelectedStructure = structureSettings.DefaultStructure;
+        }
+    }
+
+    private void OnSyncCompleted()
+    {
+        // Reload orders from the synced data
+        if (SelectedStructure is not null)
+        {
+            LoadOrdersCommand.Execute(null);
+        }
     }
 
     partial void OnShowIconColumnChanged(bool value) => SaveColumnPreferences();
@@ -149,6 +222,11 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _preferencesService.Save();
     }
 
+    partial void OnSearchTextChanged(string? value)
+    {
+        OrdersView?.Refresh();
+    }
+
     partial void OnSelectedStructureChanged(KnownStructure? value)
     {
         CurrentPage = 1;
@@ -171,48 +249,71 @@ public partial class StructureOrdersViewModel : ViewModelBase
             OrdersView = null;
             Orders.Clear();
 
-            List<MarketOrder> rawOrders;
+            // Try loading from persisted DB data first
+            var market = _repository is not null
+                ? await _repository.GetByStructureId(SelectedStructure.StructureId)
+                : null;
 
-            if (SelectedStructure.LocationType == MarketLocationType.NpcStation)
+            if (market is not null)
             {
-                var regionOrders = await _esi.Market.ListOrdersInRegion(
-                    SelectedStructure.RegionId,
-                    OrderType.All,
-                    typeId: null,
-                    CurrentPage);
+                // Load from persisted domain entities
+                IsShowingSyncedData = true;
 
-                rawOrders = regionOrders
-                    .Where(o => o.LocationId.Value == SelectedStructure.StructureId.Value)
-                    .Cast<MarketOrder>()
-                    .ToList();
+                foreach (var item in market.Items)
+                {
+                    foreach (var order in item.Orders)
+                    {
+                        Orders.Add(new MarketOrderRow(order, item));
+                    }
+                }
             }
             else
             {
-                var orders = await _esi.Market.ListStructureOrders(SelectedStructure.StructureId, CurrentPage);
-                rawOrders = orders.ToList();
-            }
+                // Fallback: single-page API call for non-synced browsing
+                IsShowingSyncedData = false;
 
-            // Resolve type names and market group IDs from the SDE
-            var typeIds = rawOrders
-                .Select(o => (int)o.MarketGroupId.Value)
-                .Distinct()
-                .ToList();
+                List<MarketOrder> rawOrders;
+                if (SelectedStructure.LocationType == MarketLocationType.NpcStation)
+                {
+                    var regionOrders = await _esi.Market.ListOrdersInRegion(
+                        SelectedStructure.RegionId,
+                        OrderType.All,
+                        typeId: null,
+                        CurrentPage);
 
-            var typeInfos = await _sdeDb.InvTypes
-                .Where(t => typeIds.Contains(t.TypeId))
-                .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId })
-                .ToDictionaryAsync(t => t.TypeId);
+                    rawOrders = regionOrders
+                        .Where(o => o.LocationId.Value == SelectedStructure.StructureId.Value)
+                        .Cast<MarketOrder>()
+                        .ToList();
+                }
+                else
+                {
+                    var orders = await _esi.Market.ListStructureOrders(SelectedStructure.StructureId, CurrentPage);
+                    rawOrders = orders.ToList();
+                }
 
-            await EnsureMarketGroupsLoaded();
+                // Resolve type names and market group IDs from the SDE
+                var typeIds = rawOrders
+                    .Select(o => (int)o.MarketGroupId.Value)
+                    .Distinct()
+                    .ToList();
 
-            foreach (var order in rawOrders)
-            {
-                var typeId = (int)order.MarketGroupId.Value;
-                var info = typeInfos.GetValueOrDefault(typeId);
-                var name = info?.TypeName ?? $"Unknown ({typeId})";
-                var mgId = info?.MarketGroupId;
-                var pathSegments = mgId.HasValue ? GetPathSegments(mgId.Value) : ["Unknown"];
-                Orders.Add(new MarketOrderRow(order, name, pathSegments));
+                var typeInfos = await _sdeDb.InvTypes
+                    .Where(t => typeIds.Contains(t.TypeId))
+                    .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId })
+                    .ToDictionaryAsync(t => t.TypeId);
+
+                await EnsureMarketGroupsLoaded();
+
+                foreach (var order in rawOrders)
+                {
+                    var typeId = (int)order.MarketGroupId.Value;
+                    var info = typeInfos.GetValueOrDefault(typeId);
+                    var name = info?.TypeName ?? $"Unknown ({typeId})";
+                    var mgId = info?.MarketGroupId;
+                    var pathSegments = mgId.HasValue ? GetPathSegments(mgId.Value) : ["Unknown"];
+                    Orders.Add(new MarketOrderRow(order, name, pathSegments));
+                }
             }
 
             // Build grouped/sorted view: root category (outer) → sub-path (inner)
@@ -221,6 +322,7 @@ public partial class StructureOrdersViewModel : ViewModelBase
             view.GroupDescriptions.Add(new DataGridPathGroupDescription(nameof(MarketOrderRow.SubPath)));
             view.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(MarketOrderRow.RootCategory), ListSortDirection.Ascending));
             view.SortDescriptions.Add(DataGridSortDescription.FromPath(nameof(MarketOrderRow.SubPath), ListSortDirection.Ascending));
+            view.Filter = FilterOrder;
             OrdersView = view;
         }
         catch (Exception ex)
@@ -277,5 +379,51 @@ public partial class StructureOrdersViewModel : ViewModelBase
         var segments = parts.ToArray();
         _pathSegmentsCache[marketGroupId] = segments;
         return segments;
+    }
+
+    private bool FilterOrder(object obj)
+    {
+        if (string.IsNullOrWhiteSpace(SearchText))
+            return true;
+
+        if (obj is not MarketOrderRow row)
+            return false;
+
+        // Split search into tokens — every token must fuzzy-match at least one field
+        var tokens = SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        foreach (var token in tokens)
+        {
+            if (!FuzzyMatch(row.TypeName, token) &&
+                !FuzzyMatch(row.LeafCategory, token) &&
+                !FuzzyMatch(row.RootCategory, token) &&
+                !FuzzyMatch(row.SubPath, token))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Fuzzy subsequence match — checks whether all characters in <paramref name="pattern"/>
+    /// appear in <paramref name="text"/> in order. Case-insensitive.
+    /// </summary>
+    private static bool FuzzyMatch(string text, string pattern)
+    {
+        var ti = 0;
+        var pi = 0;
+        var textSpan = text.AsSpan();
+        var patternSpan = pattern.AsSpan();
+
+        while (ti < textSpan.Length && pi < patternSpan.Length)
+        {
+            if (char.ToLowerInvariant(textSpan[ti]) == char.ToLowerInvariant(patternSpan[pi]))
+                pi++;
+            ti++;
+        }
+
+        return pi == patternSpan.Length;
     }
 }

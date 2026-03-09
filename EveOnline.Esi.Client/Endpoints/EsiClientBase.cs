@@ -21,4 +21,27 @@ public abstract class EsiClientBase
         Client = new FlurlClient(HttpClient);
         Logger = logger;
     }
+
+    protected async Task<T> GetOrCreateCachedAsync<T>(
+        string cacheKey,
+        Func<CancellationToken, Task<T>> factory,
+        HybridCacheEntryOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        var cacheMiss = false;
+
+        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        {
+            cacheMiss = true;
+            Logger.LogInformation("Cache miss for {CacheKey}, querying ESI API", cacheKey);
+            return await factory(token);
+        }, options, cancellationToken: cancellationToken);
+
+        if (!cacheMiss)
+        {
+            Logger.LogInformation("Cache hit for {CacheKey}", cacheKey);
+        }
+
+        return result;
+    }
 }

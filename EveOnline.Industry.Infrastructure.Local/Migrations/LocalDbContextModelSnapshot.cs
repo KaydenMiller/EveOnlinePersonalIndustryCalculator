@@ -100,6 +100,128 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("characters");
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.MarketItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CategoryPathRaw")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("category_path");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("StructureId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TypeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("TypeName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StructureId");
+
+                    b.ToTable("market_items", (string)null);
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.OrderInfo", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Duration")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsBuyOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("LocationId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MarketItemId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Price")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Range")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("VolumeRemaining")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("VolumeTotal")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarketItemId");
+
+                    b.ToTable("order_infos", (string)null);
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.StructureMarket", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("StructureName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SyncedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TotalOrderCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("structure_markets", (string)null);
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.AuthToken", b =>
                 {
                     b.HasOne("EveOnline.Industry.Domain.Aggregates.Character", "Character")
@@ -111,10 +233,38 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.Navigation("Character");
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.MarketItem", b =>
+                {
+                    b.HasOne("EveOnline.Industry.Domain.Aggregates.Market.StructureMarket", null)
+                        .WithMany("Items")
+                        .HasForeignKey("StructureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.OrderInfo", b =>
+                {
+                    b.HasOne("EveOnline.Industry.Domain.Aggregates.Market.MarketItem", null)
+                        .WithMany("Orders")
+                        .HasForeignKey("MarketItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Character", b =>
                 {
                     b.Navigation("AuthToken")
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.MarketItem", b =>
+                {
+                    b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.StructureMarket", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

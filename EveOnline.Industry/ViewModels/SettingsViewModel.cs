@@ -33,6 +33,9 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private FactionTheme _selectedTheme;
 
+    [ObservableProperty]
+    private KnownStructure? _defaultStructure;
+
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
     public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
 
@@ -41,11 +44,17 @@ public partial class SettingsViewModel : ViewModelBase
         _structureSettings = structureSettings;
         _themeService = themeService;
         _selectedTheme = themeService.SelectedTheme;
+        _defaultStructure = structureSettings.DefaultStructure;
     }
 
     partial void OnSelectedThemeChanged(FactionTheme value)
     {
         _themeService.SelectedTheme = value;
+    }
+
+    partial void OnDefaultStructureChanged(KnownStructure? value)
+    {
+        _structureSettings.SetDefaultStructure(value);
     }
 
     [RelayCommand]
@@ -103,6 +112,10 @@ public partial class SettingsViewModel : ViewModelBase
     {
         if (SelectedStructure is not null)
         {
+            if (DefaultStructure == SelectedStructure)
+            {
+                DefaultStructure = null;
+            }
             _structureSettings.RemoveStructure(SelectedStructure);
             SelectedStructure = null;
         }

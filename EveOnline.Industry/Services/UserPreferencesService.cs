@@ -25,6 +25,7 @@ public class UserPreferences
 
     // Known structures
     public List<SavedStructure> Structures { get; set; } = [];
+    public long? DefaultStructureId { get; set; }
 }
 
 public class SavedStructure

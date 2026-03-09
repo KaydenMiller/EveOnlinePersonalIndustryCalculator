@@ -24,7 +24,7 @@ public class IndustryClient : EsiClientBase
         using var span = Observability.Tracer.StartActivity();
 
         var cacheKey = "industry-facilities";
-        var result = await Cache.GetOrCreateAsync<IEnumerable<IndustryFacility>>(cacheKey, async (token) =>
+        var result = await GetOrCreateCachedAsync<IEnumerable<IndustryFacility>>(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
 
@@ -58,7 +58,7 @@ public class IndustryClient : EsiClientBase
         using var span = Observability.Tracer.StartActivity();
 
         var cacheKey = "solar-system-cost-indices";
-        var result = await Cache.GetOrCreateAsync(cacheKey, async (token) =>
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
 

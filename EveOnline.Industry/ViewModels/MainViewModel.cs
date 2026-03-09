@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
 
@@ -30,6 +31,9 @@ public partial class MainViewModel : ViewModelBase
     private bool _isSyncing;
 
     [ObservableProperty]
+    private double _syncProgress;
+
+    [ObservableProperty]
     private ViewModelBase? _currentView;
 
     [ObservableProperty]
@@ -43,6 +47,8 @@ public partial class MainViewModel : ViewModelBase
     private readonly ThemeService _themeService;
     private readonly EveOnlineDbContext _sdeDb;
     private readonly UserPreferencesService? _preferencesService;
+    private readonly MarketSyncService? _marketSyncService;
+    private readonly StructureMarketRepository? _marketRepository;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
 
@@ -59,7 +65,9 @@ public partial class MainViewModel : ViewModelBase
         StructureSettingsService structureSettings,
         EveOnlineDbContext sdeDb,
         ThemeService themeService,
-        UserPreferencesService preferencesService)
+        UserPreferencesService preferencesService,
+        MarketSyncService marketSyncService,
+        StructureMarketRepository marketRepository)
     {
         _esi = esi;
         _authentication = authentication;
@@ -67,6 +75,8 @@ public partial class MainViewModel : ViewModelBase
         _sdeDb = sdeDb;
         _themeService = themeService;
         _preferencesService = preferencesService;
+        _marketSyncService = marketSyncService;
+        _marketRepository = marketRepository;
         InitializeNavigation();
         _ = TryRestoreSession();
     }
@@ -116,8 +126,8 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Structure Orders",
             RequiresAuthentication = true,
-            Factory = () => _preferencesService is not null
-                ? new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb, _preferencesService)
+            Factory = () => _preferencesService is not null && _marketRepository is not null
+                ? new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb, _preferencesService, _marketRepository, _marketSyncService)
                 : new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb)
         });
 
@@ -194,15 +204,21 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task EsiSync()
     {
+        if (_marketSyncService is null) return;
+
         try
         {
             IsSyncing = true;
-            StatusMessage = "Syncing ESI data...";
+            SyncProgress = 0;
+            StatusMessage = "Syncing ESI market data...";
 
-            // TODO: Wire up IndustrySyncService
-            await Task.Delay(100);
+            var syncProgress = new Progress<(double percent, string status)>(p =>
+            {
+                SyncProgress = p.percent;
+                StatusMessage = p.status;
+            });
 
-            StatusMessage = "Sync complete";
+            await _marketSyncService.SyncAllAsync(syncProgress);
         }
         catch (Exception ex)
         {

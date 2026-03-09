@@ -18,5 +18,12 @@
       <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/EveOnline.Industry/Assets/sde/evedata.sqlite</jdbc-url>
       <working-dir>$ProjectFileDir$</working-dir>
     </data-source>
+    <data-source source="LOCAL" name="esicache" uuid="d5b75e8a-2a9e-420c-868c-f12e33e9b09b">
+      <driver-ref>sqlite.xerial</driver-ref>
+      <synchronize>true</synchronize>
+      <jdbc-driver>org.sqlite.JDBC</jdbc-driver>
+      <jdbc-url>jdbc:sqlite:$PROJECT_DIR$/EveOnline.Industry.Desktop/bin/Debug/net9.0/esicache.db</jdbc-url>
+      <working-dir>$ProjectFileDir$</working-dir>
+    </data-source>
   </component>
 </project>

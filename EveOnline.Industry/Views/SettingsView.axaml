@@ -112,6 +112,27 @@
                         Command="{Binding RemoveStructureCommand}"
                         IsEnabled="{Binding SelectedStructure, Converter={x:Static ObjectConverters.IsNotNull}}"
                         HorizontalAlignment="Left"/>
+
+                <!-- Default Structure -->
+                <StackPanel Spacing="4" Margin="0,8,0,0">
+                    <TextBlock Text="Default Structure"
+                               FontSize="12"
+                               Opacity="0.7"/>
+                    <TextBlock Text="Automatically selected when opening Structure Orders."
+                               FontSize="11"
+                               Opacity="0.5"/>
+                    <ComboBox ItemsSource="{Binding Structures}"
+                              SelectedItem="{Binding DefaultStructure}"
+                              PlaceholderText="None"
+                              MinWidth="300"
+                              HorizontalAlignment="Left">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:KnownStructure">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
             </StackPanel>
 
         </StackPanel>

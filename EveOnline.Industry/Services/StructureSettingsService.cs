@@ -39,13 +39,17 @@ public class StructureSettingsService
 
     public ObservableCollection<KnownStructure> Structures { get; } = new();
 
+    public KnownStructure? DefaultStructure { get; private set; }
+
     public StructureSettingsService()
     {
         // Design-time constructor — use Jita default
-        Structures.Add(new KnownStructure(
+        var jita = new KnownStructure(
             new StructureId(60003760),
             "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
-            new RegionId(10000002)));
+            new RegionId(10000002));
+        Structures.Add(jita);
+        DefaultStructure = jita;
     }
 
     public StructureSettingsService(UserPreferencesService preferencesService)
@@ -72,6 +76,12 @@ public class StructureSettingsService
                 "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
                 new RegionId(10000002)));
         }
+
+        var defaultId = preferencesService.Preferences.DefaultStructureId;
+        if (defaultId.HasValue)
+        {
+            DefaultStructure = Structures.FirstOrDefault(s => s.StructureId.Value == defaultId.Value);
+        }
     }
 
     public void AddStructure(StructureId id, string name)
@@ -89,6 +99,16 @@ public class StructureSettingsService
     public void RemoveStructure(KnownStructure structure)
     {
         Structures.Remove(structure);
+        if (DefaultStructure == structure)
+        {
+            DefaultStructure = null;
+        }
+        SaveStructures();
+    }
+
+    public void SetDefaultStructure(KnownStructure? structure)
+    {
+        DefaultStructure = structure;
         SaveStructures();
     }
 
@@ -103,6 +123,7 @@ public class StructureSettingsService
             LocationType = s.LocationType.ToString(),
             RegionId = s.RegionId.Value
         }).ToList();
+        _preferencesService.Preferences.DefaultStructureId = DefaultStructure?.StructureId.Value;
         _preferencesService.Save();
     }
 }

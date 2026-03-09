@@ -67,7 +67,7 @@ public partial class App : Application
         {
             var tokenProvider = provider.GetRequiredService<ITokenProvider>();
             return await tokenProvider.GetAccessTokenAsync();
-        }, userAgent);
+        }, userAgent, cacheDatabasePath: "./esicache.db");
 
         // Browser launcher
         services.AddSingleton<IBrowserLauncher, ProcessBrowserLauncher>();
@@ -78,6 +78,8 @@ public partial class App : Application
             new StructureSettingsService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<ThemeService>(sp =>
             new ThemeService(sp.GetRequiredService<UserPreferencesService>()));
+        services.AddSingleton<StructureMarketRepository>();
+        services.AddSingleton<MarketSyncService>();
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");

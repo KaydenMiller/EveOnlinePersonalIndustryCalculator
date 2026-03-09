@@ -1,5 +1,6 @@
 ﻿using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
+using EveOnline.Industry.Domain.Aggregates.Market;
 using EveOnline.Industry.Domain.Entities.Ids;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,9 @@ public class LocalDbContext : DbContext
 {
     public DbSet<Character> Characters { get; set; }
     public DbSet<AuthToken> AuthTokens { get; set; }
+    public DbSet<StructureMarket> StructureMarkets { get; set; }
+    public DbSet<MarketItem> MarketItems { get; set; }
+    public DbSet<OrderInfo> OrderInfos { get; set; }
 
     public LocalDbContext()
     {
@@ -79,6 +83,9 @@ public class LocalDbContext : DbContext
         builder
             .Properties<WalletJournalContextId>()
             .HaveConversion<WalletJournalContextIdValueConverter>();
+        builder
+            .Properties<StructureId>()
+            .HaveConversion<StructureIdValueConverter>();
     }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -96,5 +103,44 @@ public class LocalDbContext : DbContext
 
         builder.Entity<AuthToken>()
             .HasKey(x => x.Id);
+
+        // StructureMarket aggregate
+        builder.Entity<StructureMarket>(e =>
+        {
+            e.ToTable("structure_markets");
+            e.HasKey(x => x.Id);
+            e.HasMany(x => x.Items)
+                .WithOne()
+                .HasForeignKey(x => x.StructureId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Items).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<MarketItem>(e =>
+        {
+            e.ToTable("market_items");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.CategoryPathRaw).HasColumnName("category_path");
+            e.Ignore(x => x.CategoryPath);
+            e.Ignore(x => x.BuyOrders);
+            e.Ignore(x => x.SellOrders);
+            e.Ignore(x => x.BestBuyPrice);
+            e.Ignore(x => x.BestSellPrice);
+            e.Ignore(x => x.TotalBuyVolume);
+            e.Ignore(x => x.TotalSellVolume);
+            e.HasMany(x => x.Orders)
+                .WithOne()
+                .HasForeignKey(x => x.MarketItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.Navigation(x => x.Orders).UsePropertyAccessMode(PropertyAccessMode.Field);
+        });
+
+        builder.Entity<OrderInfo>(e =>
+        {
+            e.ToTable("order_infos");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+        });
     }
 }
