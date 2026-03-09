@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Avalonia.Markup.Xaml;
@@ -10,6 +11,7 @@ using EveOnline.Esi.Client.Extensions.DependencyInjection;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
+using EveOnline.Industry.StaticData.Infrastructure;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.ViewModels;
 using EveOnline.Industry.Views;
@@ -75,6 +77,11 @@ public partial class App : Application
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");
+        var sdePath = Path.Combine(System.AppContext.BaseDirectory, "Assets", "sde", "evedata.sqlite");
+        services.AddDbContext<EveOnlineDbContext>(options =>
+        {
+            options.UseSqlite($"Data Source={sdePath};Mode=ReadOnly");
+        });
         services.AddLogging(builder => builder.AddSerilog());
 
         // Creates a ServiceProvider containing services from the provided IServiceCollection

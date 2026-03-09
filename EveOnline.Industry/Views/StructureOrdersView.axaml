@@ -4,9 +4,15 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="EveOnline.Industry.Views.StructureOrdersView"
              x:DataType="vm:StructureOrdersViewModel">
+
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+    </UserControl.Resources>
 
     <Grid RowDefinitions="Auto,*,Auto,Auto">
 
@@ -30,6 +36,24 @@
                     Command="{Binding LoadOrdersCommand}"
                     IsEnabled="{Binding !IsLoading}"
                     VerticalAlignment="Center"/>
+            <Button Content="Columns" VerticalAlignment="Center">
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                        <StackPanel Spacing="4" MinWidth="140">
+                            <CheckBox Content="Icon" IsChecked="{Binding ShowIconColumn}"/>
+                            <CheckBox Content="Category" IsChecked="{Binding ShowCategoryColumn}"/>
+                            <CheckBox Content="Item" IsChecked="{Binding ShowItemColumn}"/>
+                            <CheckBox Content="Buy" IsChecked="{Binding ShowBuyColumn}"/>
+                            <CheckBox Content="Price" IsChecked="{Binding ShowPriceColumn}"/>
+                            <CheckBox Content="Remain" IsChecked="{Binding ShowRemainColumn}"/>
+                            <CheckBox Content="Total" IsChecked="{Binding ShowTotalColumn}"/>
+                            <CheckBox Content="Range" IsChecked="{Binding ShowRangeColumn}"/>
+                            <CheckBox Content="Issued" IsChecked="{Binding ShowIssuedColumn}"/>
+                            <CheckBox Content="Days" IsChecked="{Binding ShowDaysColumn}"/>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
             <ProgressBar IsIndeterminate="True"
                          IsVisible="{Binding IsLoading}"
                          Width="120"
@@ -38,7 +62,8 @@
 
         <!-- Orders DataGrid -->
         <DataGrid Grid.Row="1"
-                  ItemsSource="{Binding Orders}"
+                  x:CompileBindings="False"
+                  ItemsSource="{Binding OrdersView}"
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
                   CanUserResizeColumns="True"
@@ -47,15 +72,33 @@
                   BorderThickness="1"
                   BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
-                <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>
-                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, StringFormat=N2}" Width="120"/>
-                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining}" Width="110"/>
-                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal}" Width="90"/>
-                <DataGridTextColumn Header="Location" Binding="{Binding LocationId}" Width="120"/>
-                <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"/>
-                <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate}" Width="140"/>
-                <DataGridTextColumn Header="Duration" Binding="{Binding Duration}" Width="80"/>
+                <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False"
+                                        IsVisible="{Binding Data.ShowIconColumn, Source={StaticResource Proxy}}">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Image Width="32" Height="32"
+                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Category" Binding="{Binding LeafCategory}" Width="250"
+                                   IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="*"
+                                   IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
+                <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"
+                                       IsVisible="{Binding Data.ShowBuyColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Price (ISK)" Binding="{Binding PerUnitPrice, StringFormat={}{0:#\,##0.00}}" Width="140"
+                                   IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
+                                   IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
+                                   IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
+                                   IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
+                                   IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
+                                   IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
             </DataGrid.Columns>
         </DataGrid>
 

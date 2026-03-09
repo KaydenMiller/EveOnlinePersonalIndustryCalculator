@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Services;
+using EveOnline.Industry.StaticData.Infrastructure;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -39,6 +40,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly EsiClient _esi;
     private readonly AuthenticationService _authentication;
     private readonly StructureSettingsService _structureSettings;
+    private readonly EveOnlineDbContext _sdeDb;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
 
@@ -51,11 +53,13 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(
         EsiClient esi,
         AuthenticationService authentication,
-        StructureSettingsService structureSettings)
+        StructureSettingsService structureSettings,
+        EveOnlineDbContext sdeDb)
     {
         _esi = esi;
         _authentication = authentication;
         _structureSettings = structureSettings;
+        _sdeDb = sdeDb;
         InitializeNavigation();
         _ = TryRestoreSession();
     }
@@ -105,7 +109,7 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Structure Orders",
             RequiresAuthentication = true,
-            Factory = () => new StructureOrdersViewModel(_esi, _structureSettings)
+            Factory = () => new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb)
         });
 
         _allNavigationItems.Add(new NavigationItem
