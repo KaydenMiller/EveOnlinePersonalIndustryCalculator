@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -9,6 +10,7 @@ namespace EveOnline.Industry.ViewModels;
 public partial class SettingsViewModel : ViewModelBase
 {
     private readonly StructureSettingsService _structureSettings;
+    private readonly ThemeService _themeService;
 
     [ObservableProperty]
     private string _newStructureId = "";
@@ -28,11 +30,22 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private KnownStructure? _selectedStructure;
 
-    public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
+    [ObservableProperty]
+    private FactionTheme _selectedTheme;
 
-    public SettingsViewModel(StructureSettingsService structureSettings)
+    public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
+    public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
+
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService)
     {
         _structureSettings = structureSettings;
+        _themeService = themeService;
+        _selectedTheme = themeService.SelectedTheme;
+    }
+
+    partial void OnSelectedThemeChanged(FactionTheme value)
+    {
+        _themeService.SelectedTheme = value;
     }
 
     [RelayCommand]

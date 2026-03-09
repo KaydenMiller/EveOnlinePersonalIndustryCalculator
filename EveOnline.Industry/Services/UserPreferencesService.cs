@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using Serilog;
+
+namespace EveOnline.Industry.Services;
+
+public class UserPreferences
+{
+    // Theme
+    public string SelectedThemeName { get; set; } = "Default";
+
+    // Column visibility (StructureOrdersView)
+    public bool ShowIconColumn { get; set; } = true;
+    public bool ShowCategoryColumn { get; set; } = true;
+    public bool ShowItemColumn { get; set; } = true;
+    public bool ShowBuyColumn { get; set; } = true;
+    public bool ShowPriceColumn { get; set; } = true;
+    public bool ShowRemainColumn { get; set; } = true;
+    public bool ShowTotalColumn { get; set; } = true;
+    public bool ShowRangeColumn { get; set; } = true;
+    public bool ShowIssuedColumn { get; set; } = true;
+    public bool ShowDaysColumn { get; set; } = true;
+
+    // Known structures
+    public List<SavedStructure> Structures { get; set; } = [];
+}
+
+public class SavedStructure
+{
+    public long StructureId { get; set; }
+    public string Name { get; set; } = "";
+    public string LocationType { get; set; } = "PlayerStructure";
+    public long RegionId { get; set; }
+}
+
+public class UserPreferencesService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true
+    };
+
+    private readonly string _filePath;
+
+    public UserPreferences Preferences { get; }
+
+    public UserPreferencesService()
+    {
+        _filePath = Path.Combine(AppContext.BaseDirectory, "preferences.json");
+        Preferences = Load();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            var json = JsonSerializer.Serialize(Preferences, JsonOptions);
+            File.WriteAllText(_filePath, json);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to save preferences to {Path}", _filePath);
+        }
+    }
+
+    private UserPreferences Load()
+    {
+        try
+        {
+            if (File.Exists(_filePath))
+            {
+                var json = File.ReadAllText(_filePath);
+                return JsonSerializer.Deserialize<UserPreferences>(json) ?? new UserPreferences();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to load preferences from {Path}, using defaults", _filePath);
+        }
+
+        return new UserPreferences();
+    }
+}

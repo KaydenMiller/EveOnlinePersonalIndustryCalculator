@@ -11,12 +11,43 @@
     <ScrollViewer>
         <StackPanel Spacing="24" MaxWidth="600" HorizontalAlignment="Left">
 
+            <TextBlock Text="Settings"
+                       FontSize="24"
+                       FontWeight="SemiBold"/>
+
+            <!-- Theme Section -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="THEME"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="Choose a faction theme to customize the application's accent colors."
+                           FontSize="12"
+                           Opacity="0.7"/>
+
+                <ListBox ItemsSource="{Binding AvailableThemes}"
+                         SelectedItem="{Binding SelectedTheme}"
+                         SelectionMode="Single">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:FactionTheme">
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="2">
+                                <Border Width="18" Height="18" CornerRadius="9"
+                                        Background="{Binding AccentBrush}"
+                                        VerticalAlignment="Center"/>
+                                <StackPanel Spacing="0">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.5"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
             <!-- Known Structures Section -->
             <StackPanel Spacing="12">
-                <TextBlock Text="Settings"
-                           FontSize="24"
-                           FontWeight="SemiBold"/>
-
                 <TextBlock Text="KNOWN STRUCTURES"
                            FontSize="11"
                            FontWeight="Bold"

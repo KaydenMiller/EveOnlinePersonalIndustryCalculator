@@ -40,13 +40,16 @@ public partial class MainViewModel : ViewModelBase
     private readonly EsiClient _esi;
     private readonly AuthenticationService _authentication;
     private readonly StructureSettingsService _structureSettings;
+    private readonly ThemeService _themeService;
     private readonly EveOnlineDbContext _sdeDb;
+    private readonly UserPreferencesService? _preferencesService;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
 
     public MainViewModel()
     {
         _structureSettings = new StructureSettingsService();
+        _themeService = new ThemeService();
         InitializeNavigation();
     }
 
@@ -54,12 +57,16 @@ public partial class MainViewModel : ViewModelBase
         EsiClient esi,
         AuthenticationService authentication,
         StructureSettingsService structureSettings,
-        EveOnlineDbContext sdeDb)
+        EveOnlineDbContext sdeDb,
+        ThemeService themeService,
+        UserPreferencesService preferencesService)
     {
         _esi = esi;
         _authentication = authentication;
         _structureSettings = structureSettings;
         _sdeDb = sdeDb;
+        _themeService = themeService;
+        _preferencesService = preferencesService;
         InitializeNavigation();
         _ = TryRestoreSession();
     }
@@ -109,13 +116,15 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Structure Orders",
             RequiresAuthentication = true,
-            Factory = () => new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb)
+            Factory = () => _preferencesService is not null
+                ? new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb, _preferencesService)
+                : new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb)
         });
 
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Settings",
-            Factory = () => new SettingsViewModel(_structureSettings)
+            Factory = () => new SettingsViewModel(_structureSettings, _themeService)
         });
 
         RefreshNavigationItems();

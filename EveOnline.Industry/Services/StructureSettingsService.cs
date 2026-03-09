@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Linq;
 using EveOnline.Core.Ids;
 
 namespace EveOnline.Industry.Services;
@@ -34,26 +35,74 @@ public class KnownStructure
 
 public class StructureSettingsService
 {
-    public ObservableCollection<KnownStructure> Structures { get; } = new()
+    private readonly UserPreferencesService? _preferencesService;
+
+    public ObservableCollection<KnownStructure> Structures { get; } = new();
+
+    public StructureSettingsService()
     {
-        new KnownStructure(
+        // Design-time constructor — use Jita default
+        Structures.Add(new KnownStructure(
             new StructureId(60003760),
             "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
-            new RegionId(10000002))
-    };
+            new RegionId(10000002)));
+    }
+
+    public StructureSettingsService(UserPreferencesService preferencesService)
+    {
+        _preferencesService = preferencesService;
+        var saved = preferencesService.Preferences.Structures;
+
+        if (saved.Count > 0)
+        {
+            foreach (var s in saved)
+            {
+                var structureId = new StructureId(s.StructureId);
+                var structure = s.LocationType == nameof(MarketLocationType.NpcStation)
+                    ? new KnownStructure(structureId, s.Name, new RegionId(s.RegionId))
+                    : new KnownStructure(structureId, s.Name);
+                Structures.Add(structure);
+            }
+        }
+        else
+        {
+            // No saved structures — use Jita default
+            Structures.Add(new KnownStructure(
+                new StructureId(60003760),
+                "Jita IV - Moon 4 - Caldari Navy Assembly Plant",
+                new RegionId(10000002)));
+        }
+    }
 
     public void AddStructure(StructureId id, string name)
     {
         Structures.Add(new KnownStructure(id, name));
+        SaveStructures();
     }
 
     public void AddStructure(StructureId id, string name, RegionId regionId)
     {
         Structures.Add(new KnownStructure(id, name, regionId));
+        SaveStructures();
     }
 
     public void RemoveStructure(KnownStructure structure)
     {
         Structures.Remove(structure);
+        SaveStructures();
+    }
+
+    private void SaveStructures()
+    {
+        if (_preferencesService is null) return;
+
+        _preferencesService.Preferences.Structures = Structures.Select(s => new SavedStructure
+        {
+            StructureId = s.StructureId.Value,
+            Name = s.Name,
+            LocationType = s.LocationType.ToString(),
+            RegionId = s.RegionId.Value
+        }).ToList();
+        _preferencesService.Save();
     }
 }

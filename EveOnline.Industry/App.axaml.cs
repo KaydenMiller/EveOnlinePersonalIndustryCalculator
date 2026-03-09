@@ -72,8 +72,12 @@ public partial class App : Application
         // Browser launcher
         services.AddSingleton<IBrowserLauncher, ProcessBrowserLauncher>();
 
+        services.AddSingleton<UserPreferencesService>();
         services.AddSingleton<AuthenticationService>();
-        services.AddSingleton<StructureSettingsService>();
+        services.AddSingleton<StructureSettingsService>(sp =>
+            new StructureSettingsService(sp.GetRequiredService<UserPreferencesService>()));
+        services.AddSingleton<ThemeService>(sp =>
+            new ThemeService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");
@@ -106,6 +110,9 @@ public partial class App : Application
             context.Database.Migrate();
             return true;
         }, null);
+
+        // Resolve ThemeService to trigger initialization (applies saved theme)
+        provider.GetRequiredService<ThemeService>();
 
         var vm = provider.GetRequiredService<MainViewModel>();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

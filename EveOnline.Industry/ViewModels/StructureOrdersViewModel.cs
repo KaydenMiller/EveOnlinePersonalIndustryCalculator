@@ -58,6 +58,7 @@ public partial class StructureOrdersViewModel : ViewModelBase
     private readonly EsiClient _esi;
     private readonly StructureSettingsService _structureSettings;
     private readonly EveOnlineDbContext _sdeDb;
+    private readonly UserPreferencesService? _preferencesService;
 
     private Dictionary<int, InvMarketGroup>? _marketGroups;
     private readonly Dictionary<int, string[]> _pathSegmentsCache = new();
@@ -97,6 +98,55 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _esi = esi;
         _structureSettings = structureSettings;
         _sdeDb = sdeDb;
+    }
+
+    public StructureOrdersViewModel(EsiClient esi, StructureSettingsService structureSettings, EveOnlineDbContext sdeDb, UserPreferencesService preferencesService)
+    {
+        _esi = esi;
+        _structureSettings = structureSettings;
+        _sdeDb = sdeDb;
+        _preferencesService = preferencesService;
+
+        var prefs = preferencesService.Preferences;
+        _showIconColumn = prefs.ShowIconColumn;
+        _showCategoryColumn = prefs.ShowCategoryColumn;
+        _showItemColumn = prefs.ShowItemColumn;
+        _showBuyColumn = prefs.ShowBuyColumn;
+        _showPriceColumn = prefs.ShowPriceColumn;
+        _showRemainColumn = prefs.ShowRemainColumn;
+        _showTotalColumn = prefs.ShowTotalColumn;
+        _showRangeColumn = prefs.ShowRangeColumn;
+        _showIssuedColumn = prefs.ShowIssuedColumn;
+        _showDaysColumn = prefs.ShowDaysColumn;
+    }
+
+    partial void OnShowIconColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowCategoryColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowItemColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowBuyColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowPriceColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowRemainColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowTotalColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowRangeColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowIssuedColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowDaysColumnChanged(bool value) => SaveColumnPreferences();
+
+    private void SaveColumnPreferences()
+    {
+        if (_preferencesService is null) return;
+
+        var prefs = _preferencesService.Preferences;
+        prefs.ShowIconColumn = ShowIconColumn;
+        prefs.ShowCategoryColumn = ShowCategoryColumn;
+        prefs.ShowItemColumn = ShowItemColumn;
+        prefs.ShowBuyColumn = ShowBuyColumn;
+        prefs.ShowPriceColumn = ShowPriceColumn;
+        prefs.ShowRemainColumn = ShowRemainColumn;
+        prefs.ShowTotalColumn = ShowTotalColumn;
+        prefs.ShowRangeColumn = ShowRangeColumn;
+        prefs.ShowIssuedColumn = ShowIssuedColumn;
+        prefs.ShowDaysColumn = ShowDaysColumn;
+        _preferencesService.Save();
     }
 
     partial void OnSelectedStructureChanged(KnownStructure? value)
