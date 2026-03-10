@@ -15,6 +15,8 @@ namespace EveOnline.Industry.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    private static readonly TimeSpan SyncCooldown = TimeSpan.FromMinutes(30);
+
     [ObservableProperty]
     private string _greeting = "Welcome to EPIC";
 
@@ -39,6 +41,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private NavigationItem? _selectedNavigationItem;
 
+    [ObservableProperty]
+    private string _lastSyncedText = "Never synced";
+
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
 
     private readonly EsiClient _esi;
@@ -51,6 +56,13 @@ public partial class MainViewModel : ViewModelBase
     private readonly StructureMarketRepository? _marketRepository;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
+    private DateTimeOffset? _lastSyncedAt;
+
+    /// <summary>
+    /// Callback for showing a confirmation dialog. Set by the View's code-behind.
+    /// Returns true if the user confirms, false if they cancel.
+    /// </summary>
+    public Func<string, string, Task<bool>>? ConfirmAction { get; set; }
 
     public MainViewModel()
     {
@@ -79,6 +91,51 @@ public partial class MainViewModel : ViewModelBase
         _marketRepository = marketRepository;
         InitializeNavigation();
         _ = TryRestoreSession();
+        _ = LoadLastSyncTime();
+    }
+
+    private async Task LoadLastSyncTime()
+    {
+        if (_marketRepository is null) return;
+
+        try
+        {
+            _lastSyncedAt = await Task.Run(() => _marketRepository.GetLatestSyncTimeAsync());
+            UpdateLastSyncedText();
+        }
+        catch
+        {
+            // Non-critical — leave as "Never synced"
+        }
+    }
+
+    private void UpdateLastSyncedText()
+    {
+        if (_lastSyncedAt is null)
+        {
+            LastSyncedText = "Never synced";
+            return;
+        }
+
+        var local = _lastSyncedAt.Value.ToLocalTime();
+        var elapsed = DateTimeOffset.UtcNow - _lastSyncedAt.Value;
+
+        if (elapsed.TotalMinutes < 1)
+        {
+            LastSyncedText = "Synced just now";
+        }
+        else if (elapsed.TotalMinutes < 60)
+        {
+            LastSyncedText = $"Synced {(int)elapsed.TotalMinutes} min ago";
+        }
+        else if (elapsed.TotalHours < 24)
+        {
+            LastSyncedText = $"Synced {(int)elapsed.TotalHours}h ago";
+        }
+        else
+        {
+            LastSyncedText = $"Synced {local:MMM d, HH:mm}";
+        }
     }
 
     private async Task TryRestoreSession()
@@ -127,8 +184,8 @@ public partial class MainViewModel : ViewModelBase
             Label = "Structure Orders",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
-                ? new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb, _preferencesService, _marketRepository, _marketSyncService)
-                : new StructureOrdersViewModel(_esi, _structureSettings, _sdeDb)
+                ? new StructureOrdersViewModel(_structureSettings, _preferencesService, _marketRepository, _marketSyncService)
+                : throw new InvalidOperationException("StructureOrdersViewModel requires UserPreferencesService and StructureMarketRepository")
         });
 
         _allNavigationItems.Add(new NavigationItem
@@ -217,6 +274,24 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_marketSyncService is null) return;
 
+        // Check 30-minute cooldown
+        if (_lastSyncedAt.HasValue)
+        {
+            var elapsed = DateTimeOffset.UtcNow - _lastSyncedAt.Value;
+            if (elapsed < SyncCooldown)
+            {
+                var minutesAgo = (int)elapsed.TotalMinutes;
+                var confirmed = ConfirmAction is not null && await ConfirmAction.Invoke(
+                    "Sync Cooldown",
+                    $"Last sync was {minutesAgo} minute{(minutesAgo == 1 ? "" : "s")} ago.\n\n" +
+                    "ESI market data is cached for 5 minutes, so syncing more often " +
+                    "than every 30 minutes provides little benefit.\n\n" +
+                    "Sync anyway?");
+
+                if (!confirmed) return;
+            }
+        }
+
         try
         {
             IsSyncing = true;
@@ -230,6 +305,9 @@ public partial class MainViewModel : ViewModelBase
             });
 
             await _marketSyncService.SyncAllAsync(syncProgress);
+
+            _lastSyncedAt = DateTimeOffset.UtcNow;
+            UpdateLastSyncedText();
         }
         catch (Exception ex)
         {

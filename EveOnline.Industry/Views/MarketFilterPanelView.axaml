@@ -1,0 +1,64 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             x:Class="EveOnline.Industry.Views.MarketFilterPanelView"
+             x:DataType="vm:MarketFilterPanelViewModel">
+
+    <StackPanel Spacing="8">
+        <!-- Filter groups: each group has a header and its fields in a horizontal row -->
+        <ItemsControl ItemsSource="{Binding Groups}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterGroup">
+                    <StackPanel Spacing="4" Margin="0,0,24,8">
+                        <TextBlock Text="{Binding Header}"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Opacity="0.7"/>
+                        <ItemsControl ItemsSource="{Binding Fields}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:FilterField">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Label}" FontSize="11" Opacity="0.6"/>
+                                        <TextBox Text="{Binding Text, Mode=TwoWay}"
+                                                 Watermark="{Binding Watermark}"
+                                                 Width="{Binding Width}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Boolean toggles rendered as CheckBoxes -->
+        <ItemsControl ItemsSource="{Binding Toggles}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="16"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FilterToggle">
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked}"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- Apply / Clear buttons -->
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+            <Button Content="Apply Filters" Command="{Binding ApplyCommand}"/>
+            <Button Content="Clear Filters" Command="{Binding ClearCommand}"/>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -48,4 +48,13 @@
       <ProjectReference Include="..\EveOnline.Esi.Client.Extensions.DependencyInjection\EveOnline.Esi.Client.Extensions.DependencyInjection.csproj" />
       <ProjectReference Include="..\EveOnline.Industry.Infrastructure.Local\EveOnline.Industry.Infrastructure.Local.csproj" />
     </ItemGroup>
+
+    <ItemGroup>
+      <Compile Update="Views\MarketComparisonView.axaml.cs">
+        <DependentUpon>MarketComparisonView.axaml</DependentUpon>
+      </Compile>
+      <Compile Update="Views\MarketFilterPanelView.axaml.cs">
+        <DependentUpon>MarketFilterPanelView.axaml</DependentUpon>
+      </Compile>
+    </ItemGroup>
 </Project>

@@ -28,8 +28,12 @@ public class UserPreferences
     public List<SavedStructure> Structures { get; set; } = [];
     public long? DefaultStructureId { get; set; }
 
+    // Structure orders filters
+    public StructureOrdersFilterSettings OrdersFilters { get; set; } = new();
+
     // Market comparison
     public MarketComparisonFilterSettings ComparisonFilters { get; set; } = new();
+    public MarketComparisonSortSettings ComparisonSort { get; set; } = new();
     public List<long> ExcludedTypeIds { get; set; } = [];
 
     // Comparison column visibility
@@ -45,6 +49,7 @@ public class UserPreferences
     public bool ShowCompVolumeM3Column { get; set; } = true;
     public bool ShowCompMarginColumn { get; set; } = true;
     public bool ShowCompMarginPctColumn { get; set; } = true;
+    public bool ShowCompRoundedColumn { get; set; }
 }
 
 public class SavedStructure

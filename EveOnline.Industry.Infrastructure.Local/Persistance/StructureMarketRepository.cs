@@ -37,6 +37,15 @@ public class StructureMarketRepository
             .AnyAsync(m => m.Id == structureId);
     }
 
+    public async Task<DateTimeOffset?> GetLatestSyncTimeAsync()
+    {
+        var latest = await _dbContext.StructureMarkets
+            .OrderByDescending(m => m.SyncedAt)
+            .FirstOrDefaultAsync();
+
+        return latest?.SyncedAt.ToDateTimeOffset();
+    }
+
     public async Task<List<MarketComparisonDto>> CompareStructuresAsync(
         long sourceStructureId,
         long destStructureId,
@@ -44,6 +53,8 @@ public class StructureMarketRepository
         double? maxSellPrice = null,
         long? minSellVolume = null,
         long? maxSellVolume = null,
+        long? minDestSellVolume = null,
+        long? maxDestSellVolume = null,
         double? minMargin = null,
         double? maxMargin = null,
         double? minMarginPercent = null,
@@ -117,6 +128,16 @@ public class StructureMarketRepository
         {
             sql.Append(" AND s.SellVolume <= @maxSellVolume");
             command.Parameters.Add(new SqliteParameter("@maxSellVolume", maxSellVolume.Value));
+        }
+        if (minDestSellVolume.HasValue)
+        {
+            sql.Append(" AND d.SellVolume >= @minDestSellVolume");
+            command.Parameters.Add(new SqliteParameter("@minDestSellVolume", minDestSellVolume.Value));
+        }
+        if (maxDestSellVolume.HasValue)
+        {
+            sql.Append(" AND d.SellVolume <= @maxDestSellVolume");
+            command.Parameters.Add(new SqliteParameter("@maxDestSellVolume", maxDestSellVolume.Value));
         }
         if (minMargin.HasValue)
         {
@@ -196,6 +217,97 @@ public class StructureMarketRepository
                     ? null : reader.GetDouble(reader.GetOrdinal("Margin")),
                 MarginPercent = reader.IsDBNull(reader.GetOrdinal("MarginPercent"))
                     ? null : reader.GetDouble(reader.GetOrdinal("MarginPercent"))
+            });
+        }
+
+        return results;
+    }
+
+    public async Task<List<MarketItemSummaryDto>> GetItemSummariesAsync(StructureId structureId)
+    {
+        var connection = _dbContext.Database.GetDbConnection();
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT mi.TypeId, mi.TypeName, mi.category_path AS CategoryPath, mi.Volume,
+                MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS BestSellPrice,
+                MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS BestBuyPrice,
+                COALESCE(SUM(CASE WHEN o.IsBuyOrder = 0 THEN o.VolumeRemaining END), 0) AS TotalSellVolume,
+                COALESCE(SUM(CASE WHEN o.IsBuyOrder = 1 THEN o.VolumeRemaining END), 0) AS TotalBuyVolume,
+                COALESCE(SUM(CASE WHEN o.IsBuyOrder = 0 THEN 1 END), 0) AS SellOrderCount,
+                COALESCE(SUM(CASE WHEN o.IsBuyOrder = 1 THEN 1 END), 0) AS BuyOrderCount
+            FROM market_items mi
+            INNER JOIN order_infos o ON o.MarketItemId = mi.Id
+            WHERE mi.StructureId = @structureId
+            GROUP BY mi.TypeId, mi.TypeName, mi.category_path, mi.Volume
+            ORDER BY mi.TypeName
+            """;
+
+        command.Parameters.Add(new SqliteParameter("@structureId", structureId.Value));
+
+        var results = new List<MarketItemSummaryDto>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            results.Add(new MarketItemSummaryDto
+            {
+                TypeId = reader.GetInt64(reader.GetOrdinal("TypeId")),
+                TypeName = reader.GetString(reader.GetOrdinal("TypeName")),
+                CategoryPath = reader.IsDBNull(reader.GetOrdinal("CategoryPath"))
+                    ? string.Empty
+                    : reader.GetString(reader.GetOrdinal("CategoryPath")),
+                Volume = reader.IsDBNull(reader.GetOrdinal("Volume"))
+                    ? null : reader.GetDouble(reader.GetOrdinal("Volume")),
+                BestSellPrice = reader.IsDBNull(reader.GetOrdinal("BestSellPrice"))
+                    ? null : reader.GetDouble(reader.GetOrdinal("BestSellPrice")),
+                BestBuyPrice = reader.IsDBNull(reader.GetOrdinal("BestBuyPrice"))
+                    ? null : reader.GetDouble(reader.GetOrdinal("BestBuyPrice")),
+                TotalSellVolume = reader.GetInt64(reader.GetOrdinal("TotalSellVolume")),
+                TotalBuyVolume = reader.GetInt64(reader.GetOrdinal("TotalBuyVolume")),
+                SellOrderCount = reader.GetInt32(reader.GetOrdinal("SellOrderCount")),
+                BuyOrderCount = reader.GetInt32(reader.GetOrdinal("BuyOrderCount"))
+            });
+        }
+
+        return results;
+    }
+
+    public async Task<List<OrderDetailDto>> GetOrdersForTypeAsync(StructureId structureId, long typeId)
+    {
+        var connection = _dbContext.Database.GetDbConnection();
+        await connection.OpenAsync();
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT o.Id AS OrderId, o.IsBuyOrder, o.Price, o.VolumeRemaining, o.VolumeTotal,
+                   o.Duration, o.IssuedAt, o.LocationId, o.Range
+            FROM order_infos o
+            INNER JOIN market_items mi ON o.MarketItemId = mi.Id
+            WHERE mi.StructureId = @structureId AND mi.TypeId = @typeId
+            ORDER BY o.IsBuyOrder ASC,
+                     CASE WHEN o.IsBuyOrder = 0 THEN o.Price END ASC,
+                     CASE WHEN o.IsBuyOrder = 1 THEN o.Price END DESC
+            """;
+
+        command.Parameters.Add(new SqliteParameter("@structureId", structureId.Value));
+        command.Parameters.Add(new SqliteParameter("@typeId", typeId));
+
+        var results = new List<OrderDetailDto>();
+        await using var reader = await command.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            results.Add(new OrderDetailDto
+            {
+                OrderId = reader.GetInt64(reader.GetOrdinal("OrderId")),
+                IsBuyOrder = reader.GetBoolean(reader.GetOrdinal("IsBuyOrder")),
+                Price = reader.GetDouble(reader.GetOrdinal("Price")),
+                VolumeRemaining = reader.GetInt64(reader.GetOrdinal("VolumeRemaining")),
+                VolumeTotal = reader.GetInt64(reader.GetOrdinal("VolumeTotal")),
+                Duration = reader.GetInt32(reader.GetOrdinal("Duration")),
+                IssuedAt = reader.GetString(reader.GetOrdinal("IssuedAt")),
+                LocationId = reader.GetInt64(reader.GetOrdinal("LocationId")),
+                Range = reader.GetString(reader.GetOrdinal("Range"))
             });
         }
 

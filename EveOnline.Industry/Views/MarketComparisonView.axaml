@@ -5,6 +5,7 @@
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
              xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:views="clr-namespace:EveOnline.Industry.Views"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
              x:Class="EveOnline.Industry.Views.MarketComparisonView"
@@ -80,6 +81,7 @@
                                 <CheckBox Content="Volume (m³)" IsChecked="{Binding ShowVolumeM3Column}"/>
                                 <CheckBox Content="Margin" IsChecked="{Binding ShowMarginColumn}"/>
                                 <CheckBox Content="Margin %" IsChecked="{Binding ShowMarginPctColumn}"/>
+                                <CheckBox Content="Rounded" IsChecked="{Binding ShowRoundedColumn}"/>
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -101,80 +103,47 @@
                  HorizontalAlignment="Left"
                  Margin="0,0,0,8"/>
 
-        <!-- Row 2 — Filters (collapsible) -->
-        <Expander Grid.Row="2" Header="Filters" IsExpanded="False" Margin="0,0,0,8">
+        <!-- Row 2 — Filters & Sort (collapsible) -->
+        <Expander Grid.Row="2" Header="Filters &amp; Sort" IsExpanded="False" Margin="0,0,0,8">
             <StackPanel Spacing="8" Margin="8">
-                <WrapPanel Orientation="Horizontal">
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Min Sell Price" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinSellPriceText, Mode=TwoWay}"
-                                 Watermark="e.g. 1000"
-                                 Width="120"/>
+                <views:MarketFilterPanelView DataContext="{Binding FilterPanel}"/>
+
+                <!-- Sort (page-specific) -->
+                <Separator Margin="0,4"/>
+                <TextBlock Text="Sort" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Sort By" FontSize="11" Opacity="0.6"/>
+                        <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
+                                  SelectedItem="{Binding PrimarySortColumn}"
+                                  MinWidth="140"/>
                     </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Sell Price" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxSellPriceText, Mode=TwoWay}"
-                                 Watermark="e.g. 1000000"
-                                 Width="120"/>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
+                        <CheckBox Content="Descending" IsChecked="{Binding PrimaryDescending}"
+                                  VerticalAlignment="Center"/>
                     </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Min Sell Volume" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinSellVolumeText, Mode=TwoWay}"
-                                 Watermark="e.g. 100"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Sell Volume" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxSellVolumeText, Mode=TwoWay}"
-                                 Watermark="e.g. 10000"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Min Margin (ISK)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinMarginText, Mode=TwoWay}"
-                                 Watermark="e.g. 1000000"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Margin (ISK)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxMarginText, Mode=TwoWay}"
-                                 Watermark="e.g. 100000000"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Min Margin %" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinMarginPercentText, Mode=TwoWay}"
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Rounding" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding PrimaryRoundingText, Mode=TwoWay}"
                                  Watermark="e.g. 5"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Margin %" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxMarginPercentText, Mode=TwoWay}"
-                                 Watermark="e.g. 50"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Min Vol (m³)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinVolumeText, Mode=TwoWay}"
-                                 Watermark="e.g. 0.01"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Vol (m³)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxVolumeText, Mode=TwoWay}"
-                                 Watermark="e.g. 1000"
-                                 Width="120"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2" Margin="0,0,16,8">
-                        <TextBlock Text="Max Results" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MaxResultsText, Mode=TwoWay}"
-                                 Watermark="500"
                                  Width="80"/>
                     </StackPanel>
-                </WrapPanel>
-                <Button Content="Clear Filters"
-                        Command="{Binding ClearFiltersCommand}"
-                        HorizontalAlignment="Left"/>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Then By" FontSize="11" Opacity="0.6"/>
+                        <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
+                                  SelectedItem="{Binding SecondarySortColumn}"
+                                  MinWidth="140"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
+                        <CheckBox Content="Descending" IsChecked="{Binding SecondaryDescending}"
+                                  VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Content="Apply Sort"
+                            Command="{Binding ApplySortCommand}"
+                            VerticalAlignment="Bottom"/>
+                </StackPanel>
             </StackPanel>
         </Expander>
 
@@ -222,6 +191,8 @@
                                    IsVisible="{Binding Data.ShowMarginColumn, Source={StaticResource Proxy}}"/>
                 <DataGridTextColumn Header="Margin %" Binding="{Binding MarginPercent, StringFormat={}{0:F2}}" Width="90"
                                    IsVisible="{Binding Data.ShowMarginPctColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Rounded" Binding="{Binding RoundedSortValue, StringFormat={}{0:F2}}" Width="90"
+                                   IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
             </DataGrid.Columns>
         </DataGrid>
 

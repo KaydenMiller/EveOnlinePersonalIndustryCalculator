@@ -4,7 +4,8 @@
       "Bash(dotnet build:*)",
       "WebSearch",
       "WebFetch(domain:eveguru.online)",
-      "WebFetch(domain:forums.eveonline.com)"
+      "WebFetch(domain:forums.eveonline.com)",
+      "Bash(find:*)"
     ]
   }
 }

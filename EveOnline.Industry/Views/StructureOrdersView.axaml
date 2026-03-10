@@ -5,8 +5,9 @@
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
              xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:views="clr-namespace:EveOnline.Industry.Views"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
              x:Class="EveOnline.Industry.Views.StructureOrdersView"
              x:DataType="vm:StructureOrdersViewModel">
 
@@ -14,10 +15,10 @@
         <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
     </UserControl.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto,Auto">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
 
-        <!-- Header -->
-        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,12">
+        <!-- Row 0: Header -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock Text="Structure Orders"
                            FontSize="24"
@@ -34,17 +35,14 @@
                     </ComboBox.ItemTemplate>
                 </ComboBox>
                 <Button Content="Refresh"
-                        Command="{Binding LoadOrdersCommand}"
+                        Command="{Binding LoadItemsCommand}"
                         IsEnabled="{Binding !IsLoading}"
                         VerticalAlignment="Center"/>
                 <Button Content="Columns" VerticalAlignment="Center">
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedLeft">
                             <StackPanel Spacing="4" MinWidth="140">
-                                <CheckBox Content="Icon" IsChecked="{Binding ShowIconColumn}"/>
-                                <CheckBox Content="Category" IsChecked="{Binding ShowCategoryColumn}"/>
-                                <CheckBox Content="Item" IsChecked="{Binding ShowItemColumn}"/>
-                                <CheckBox Content="Buy" IsChecked="{Binding ShowBuyColumn}"/>
+                                <TextBlock Text="Order Detail Columns" FontWeight="SemiBold" Margin="0,0,0,4"/>
                                 <CheckBox Content="Price" IsChecked="{Binding ShowPriceColumn}"/>
                                 <CheckBox Content="Remain" IsChecked="{Binding ShowRemainColumn}"/>
                                 <CheckBox Content="Total" IsChecked="{Binding ShowTotalColumn}"/>
@@ -60,79 +58,164 @@
                              Width="120"
                              VerticalAlignment="Center"/>
             </StackPanel>
-            <TextBox Watermark="Search by name or category..."
-                     Text="{Binding SearchText, Mode=TwoWay}"
-                     MaxWidth="400"
-                     HorizontalAlignment="Left"/>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Watermark="Search by name or category..."
+                         Text="{Binding SearchText, Mode=TwoWay}"
+                         MinWidth="400"/>
+                <ProgressBar IsIndeterminate="True"
+                             IsVisible="{Binding IsSearching}"
+                             Width="80"
+                             VerticalAlignment="Center"/>
+            </StackPanel>
         </StackPanel>
 
-        <!-- Orders DataGrid -->
-        <DataGrid Grid.Row="1"
-                  x:Name="OrdersGrid"
-                  x:CompileBindings="False"
-                  ItemsSource="{Binding OrdersView}"
-                  IsReadOnly="True"
-                  AutoGenerateColumns="False"
-                  CanUserResizeColumns="True"
-                  CanUserSortColumns="True"
-                  GridLinesVisibility="Horizontal"
-                  BorderThickness="1"
-                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False"
-                                        IsVisible="{Binding Data.ShowIconColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <Image Width="32" Height="32"
-                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Category" Binding="{Binding LeafCategory}" Width="250"
-                                   IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="*"
-                                   IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
-                <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"
-                                       IsVisible="{Binding Data.ShowBuyColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Price (ISK)" Binding="{Binding PerUnitPrice, StringFormat={}{0:#\,##0.00}}" Width="140"
-                                   IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
-                                   IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
-                                   IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
-                                   IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
-                                   IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
-                                   IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- Row 1: Filters (collapsible) -->
+        <Expander Grid.Row="1" Header="Filters" IsExpanded="False" Margin="0,0,0,8">
+            <views:MarketFilterPanelView DataContext="{Binding FilterPanel}" Margin="8"/>
+        </Expander>
 
-        <!-- Page Navigation (hidden when showing synced data) -->
-        <StackPanel Grid.Row="2"
-                    Orientation="Horizontal"
-                    Spacing="8"
-                    HorizontalAlignment="Center"
-                    Margin="0,8,0,0"
-                    IsVisible="{Binding !IsShowingSyncedData}">
-            <Button Content="Previous"
-                    Command="{Binding PreviousPageCommand}"
-                    IsEnabled="{Binding !IsLoading}"/>
-            <TextBlock VerticalAlignment="Center">
-                <Run Text="Page "/>
-                <Run Text="{Binding CurrentPage}"/>
-            </TextBlock>
-            <Button Content="Next"
-                    Command="{Binding NextPageCommand}"
-                    IsEnabled="{Binding !IsLoading}"/>
+        <!-- Row 2: Two-panel content -->
+        <Grid Grid.Row="2" ColumnDefinitions="350,8,*">
+
+            <!-- Left panel: Category tree browser -->
+            <TreeView Grid.Column="0"
+                      x:Name="CategoryTree"
+                      x:CompileBindings="False"
+                      ItemsSource="{Binding CategoryNodes}"
+                      SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                      BorderThickness="1"
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                      IsVisible="{Binding HasSyncedData}">
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem" x:DataType="vm:MarketCategoryNode">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneTime}"/>
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:MarketCategoryNode" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Image Width="20" Height="20"
+                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                   IsVisible="{Binding IconUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock Text="{Binding Name}"/>
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <!-- No synced data placeholder -->
+            <TextBlock Grid.Column="0"
+                       Text="{Binding StatusText}"
+                       IsVisible="{Binding !HasSyncedData}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"
+                       HorizontalAlignment="Center"
+                       Opacity="0.6"
+                       Margin="16"/>
+
+            <!-- Splitter -->
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          Background="Transparent"/>
+
+            <!-- Right panel: Order details -->
+            <Grid Grid.Column="2">
+                <!-- Orders content (visible when an item is selected) -->
+                <Grid RowDefinitions="Auto,*,Auto,*"
+                      IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}">
+
+                    <!-- Sell orders header -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                        <TextBlock Text="Sell Orders" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="{Binding SellOrders.Count, StringFormat=({0})}"
+                                   Opacity="0.6" VerticalAlignment="Center"/>
+                        <ProgressBar IsIndeterminate="True"
+                                     IsVisible="{Binding IsLoadingOrders}"
+                                     Width="80"
+                                     VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Sell orders DataGrid -->
+                    <DataGrid Grid.Row="1"
+                              x:CompileBindings="False"
+                              ItemsSource="{Binding SellOrders}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserResizeColumns="True"
+                              CanUserSortColumns="True"
+                              GridLinesVisibility="Horizontal"
+                              BorderThickness="1"
+                              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                              Margin="0,0,0,8">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, StringFormat={}{0:#\,##0.00}}" Width="140"
+                                                IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
+                                                IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
+                                                IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
+                                                IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAt, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
+                                                IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
+                                                IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Buy orders header -->
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                        <TextBlock Text="Buy Orders" FontWeight="SemiBold" FontSize="14"/>
+                        <TextBlock Text="{Binding BuyOrders.Count, StringFormat=({0})}"
+                                   Opacity="0.6" VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <!-- Buy orders DataGrid -->
+                    <DataGrid Grid.Row="3"
+                              x:CompileBindings="False"
+                              ItemsSource="{Binding BuyOrders}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserResizeColumns="True"
+                              CanUserSortColumns="True"
+                              GridLinesVisibility="Horizontal"
+                              BorderThickness="1"
+                              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, StringFormat={}{0:#\,##0.00}}" Width="140"
+                                                IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
+                                                IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
+                                                IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
+                                                IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAt, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
+                                                IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
+                            <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
+                                                IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+
+                <!-- No item selected placeholder -->
+                <TextBlock Text="Select an item to view orders"
+                           IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNull}}"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center"
+                           Opacity="0.6"
+                           FontSize="16"/>
+            </Grid>
+        </Grid>
+
+        <!-- Row 3: Status / error bar -->
+        <StackPanel Grid.Row="3" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusText}"
+                       IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Opacity="0.6"/>
+            <TextBlock Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="Red"/>
         </StackPanel>
-
-        <!-- Error message -->
-        <TextBlock Grid.Row="3"
-                   Text="{Binding ErrorMessage}"
-                   IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                   Foreground="Red"
-                   Margin="0,8,0,0"/>
     </Grid>
 </UserControl>

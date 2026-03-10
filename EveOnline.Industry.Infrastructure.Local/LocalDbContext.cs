@@ -134,6 +134,9 @@ public class LocalDbContext : DbContext
                 .HasForeignKey(x => x.MarketItemId)
                 .OnDelete(DeleteBehavior.Cascade);
             e.Navigation(x => x.Orders).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+            // Composite index for aggregate queries that filter by structure and group by type
+            e.HasIndex(x => new { x.StructureId, x.TypeId });
         });
 
         builder.Entity<OrderInfo>(e =>
@@ -141,6 +144,9 @@ public class LocalDbContext : DbContext
             e.ToTable("order_infos");
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
+
+            // Composite index for aggregate queries that partition by buy/sell
+            e.HasIndex(x => new { x.MarketItemId, x.IsBuyOrder });
         });
     }
 }

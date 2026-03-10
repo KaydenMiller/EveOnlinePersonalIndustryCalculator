@@ -25,6 +25,9 @@ public class MarketComparisonRow
     // Computed
     public double? Margin { get; }
     public double? MarginPercent { get; }
+
+    // Set by ViewModel after bucketed sort
+    public double? RoundedSortValue { get; set; }
     public double? SellPriceDelta { get; }
     public double? SourceSpread { get; }
     public double? DestSpread { get; }

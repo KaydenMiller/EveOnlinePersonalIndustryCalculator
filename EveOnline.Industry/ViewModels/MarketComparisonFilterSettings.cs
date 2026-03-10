@@ -6,6 +6,8 @@ public class MarketComparisonFilterSettings
     public double? MaxSellPrice { get; set; }
     public long? MinSellVolume { get; set; }
     public long? MaxSellVolume { get; set; }
+    public long? MinDestSellVolume { get; set; }
+    public long? MaxDestSellVolume { get; set; }
     public double? MinMargin { get; set; }
     public double? MaxMargin { get; set; }
     public double? MinMarginPercent { get; set; }

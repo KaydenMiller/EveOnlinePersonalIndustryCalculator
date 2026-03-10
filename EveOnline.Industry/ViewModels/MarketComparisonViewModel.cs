@@ -1,15 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
+
+public record SortColumnOption(string DisplayName, string? PropertyName)
+{
+    public override string ToString() => DisplayName;
+}
 
 public partial class MarketComparisonViewModel : ViewModelBase
 {
@@ -17,6 +25,23 @@ public partial class MarketComparisonViewModel : ViewModelBase
     private readonly UserPreferencesService _preferencesService;
     private readonly StructureMarketRepository _repository;
     private readonly MarketSyncService? _syncService;
+
+    private CancellationTokenSource? _searchCts;
+
+    // Named filter field references
+    private readonly FilterField _minSellPrice;
+    private readonly FilterField _maxSellPrice;
+    private readonly FilterField _minSourceVolume;
+    private readonly FilterField _maxSourceVolume;
+    private readonly FilterField _minDestVolume;
+    private readonly FilterField _maxDestVolume;
+    private readonly FilterField _minMargin;
+    private readonly FilterField _maxMargin;
+    private readonly FilterField _minMarginPercent;
+    private readonly FilterField _maxMarginPercent;
+    private readonly FilterField _minVolume;
+    private readonly FilterField _maxVolume;
+    private readonly FilterField _maxResults;
 
     [ObservableProperty]
     private KnownStructure? _sourceStructure;
@@ -39,19 +64,6 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty]
     private string? _searchText;
 
-    // Filter fields — string for TextBox binding, parsed to numbers when querying
-    [ObservableProperty] private string? _minSellPriceText;
-    [ObservableProperty] private string? _maxSellPriceText;
-    [ObservableProperty] private string? _minSellVolumeText;
-    [ObservableProperty] private string? _maxSellVolumeText;
-    [ObservableProperty] private string? _minMarginText;
-    [ObservableProperty] private string? _maxMarginText;
-    [ObservableProperty] private string? _minMarginPercentText;
-    [ObservableProperty] private string? _maxMarginPercentText;
-    [ObservableProperty] private string? _minVolumeText;
-    [ObservableProperty] private string? _maxVolumeText;
-    [ObservableProperty] private string? _maxResultsText;
-
     // Column visibility
     [ObservableProperty] private bool _showIconColumn = true;
     [ObservableProperty] private bool _showCategoryColumn = true;
@@ -65,6 +77,30 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty] private bool _showVolumeM3Column = true;
     [ObservableProperty] private bool _showMarginColumn = true;
     [ObservableProperty] private bool _showMarginPctColumn = true;
+    [ObservableProperty] private bool _showRoundedColumn;
+
+    // Sort settings
+    [ObservableProperty] private SortColumnOption _primarySortColumn;
+    [ObservableProperty] private bool _primaryDescending = true;
+    [ObservableProperty] private string? _primaryRoundingText;
+    [ObservableProperty] private SortColumnOption _secondarySortColumn;
+    [ObservableProperty] private bool _secondaryDescending;
+
+    public static List<SortColumnOption> SortableColumns { get; } =
+    [
+        new("(None)", null),
+        new("Margin", "Margin"),
+        new("Margin %", "MarginPercent"),
+        new("Volume (m³)", "Volume"),
+        new("Src Sell", "SourceBestSell"),
+        new("Src Buy", "SourceBestBuy"),
+        new("Src Vol", "SourceSellVolume"),
+        new("Dst Sell", "DestBestSell"),
+        new("Dst Buy", "DestBestBuy"),
+        new("Dst Vol", "DestSellVolume"),
+    ];
+
+    public MarketFilterPanelViewModel FilterPanel { get; }
 
     public ObservableCollection<MarketComparisonRow> Results { get; } = new();
 
@@ -81,19 +117,58 @@ public partial class MarketComparisonViewModel : ViewModelBase
         _repository = repository;
         _syncService = syncService;
 
+        // Build filter fields
+        _minSellPrice = new FilterField("Min", "e.g. 1000");
+        _maxSellPrice = new FilterField("Max", "e.g. 1000000");
+        _minSourceVolume = new FilterField("Min", "e.g. 100");
+        _maxSourceVolume = new FilterField("Max", "e.g. 10000");
+        _minDestVolume = new FilterField("Min", "e.g. 100");
+        _maxDestVolume = new FilterField("Max", "e.g. 10000");
+        _minMargin = new FilterField("Min (ISK)", "e.g. 1000000");
+        _maxMargin = new FilterField("Max (ISK)", "e.g. 100000000");
+        _minMarginPercent = new FilterField("Min %", "e.g. 5");
+        _maxMarginPercent = new FilterField("Max %", "e.g. 50");
+        _minVolume = new FilterField("Min", "e.g. 0.01");
+        _maxVolume = new FilterField("Max", "e.g. 1000");
+        _maxResults = new FilterField("Max", "500", 80, defaultValue: "500");
+
+        // Organize into groups
+        FilterPanel = new MarketFilterPanelViewModel();
+        FilterPanel.Groups.Add(new FilterGroup("Sell Price", _minSellPrice, _maxSellPrice));
+        FilterPanel.Groups.Add(new FilterGroup("Source Volume", _minSourceVolume, _maxSourceVolume));
+        FilterPanel.Groups.Add(new FilterGroup("Dest Volume", _minDestVolume, _maxDestVolume));
+        FilterPanel.Groups.Add(new FilterGroup("Margin", _minMargin, _maxMargin, _minMarginPercent, _maxMarginPercent));
+        FilterPanel.Groups.Add(new FilterGroup("Volume (m³)", _minVolume, _maxVolume));
+        FilterPanel.Groups.Add(new FilterGroup("Results", _maxResults));
+
+        FilterPanel.Applied += OnFiltersApplied;
+        FilterPanel.Cleared += OnFiltersCleared;
+
         // Load saved filter settings
         var filters = preferencesService.Preferences.ComparisonFilters;
-        _minSellPriceText = filters.MinSellPrice?.ToString(CultureInfo.InvariantCulture);
-        _maxSellPriceText = filters.MaxSellPrice?.ToString(CultureInfo.InvariantCulture);
-        _minSellVolumeText = filters.MinSellVolume?.ToString(CultureInfo.InvariantCulture);
-        _maxSellVolumeText = filters.MaxSellVolume?.ToString(CultureInfo.InvariantCulture);
-        _minMarginText = filters.MinMargin?.ToString(CultureInfo.InvariantCulture);
-        _maxMarginText = filters.MaxMargin?.ToString(CultureInfo.InvariantCulture);
-        _minMarginPercentText = filters.MinMarginPercent?.ToString(CultureInfo.InvariantCulture);
-        _maxMarginPercentText = filters.MaxMarginPercent?.ToString(CultureInfo.InvariantCulture);
-        _minVolumeText = filters.MinVolume?.ToString(CultureInfo.InvariantCulture);
-        _maxVolumeText = filters.MaxVolume?.ToString(CultureInfo.InvariantCulture);
-        _maxResultsText = filters.MaxResults.ToString(CultureInfo.InvariantCulture);
+        _minSellPrice.Text = filters.MinSellPrice?.ToString(CultureInfo.InvariantCulture);
+        _maxSellPrice.Text = filters.MaxSellPrice?.ToString(CultureInfo.InvariantCulture);
+        _minSourceVolume.Text = filters.MinSellVolume?.ToString(CultureInfo.InvariantCulture);
+        _maxSourceVolume.Text = filters.MaxSellVolume?.ToString(CultureInfo.InvariantCulture);
+        _minDestVolume.Text = filters.MinDestSellVolume?.ToString(CultureInfo.InvariantCulture);
+        _maxDestVolume.Text = filters.MaxDestSellVolume?.ToString(CultureInfo.InvariantCulture);
+        _minMargin.Text = filters.MinMargin?.ToString(CultureInfo.InvariantCulture);
+        _maxMargin.Text = filters.MaxMargin?.ToString(CultureInfo.InvariantCulture);
+        _minMarginPercent.Text = filters.MinMarginPercent?.ToString(CultureInfo.InvariantCulture);
+        _maxMarginPercent.Text = filters.MaxMarginPercent?.ToString(CultureInfo.InvariantCulture);
+        _minVolume.Text = filters.MinVolume?.ToString(CultureInfo.InvariantCulture);
+        _maxVolume.Text = filters.MaxVolume?.ToString(CultureInfo.InvariantCulture);
+        _maxResults.Text = filters.MaxResults.ToString(CultureInfo.InvariantCulture);
+
+        // Load saved sort settings
+        var sort = preferencesService.Preferences.ComparisonSort;
+        _primarySortColumn = SortableColumns.FirstOrDefault(c => c.PropertyName == sort.PrimarySortProperty)
+                             ?? SortableColumns.First(c => c.PropertyName == "MarginPercent");
+        _primaryDescending = sort.PrimaryDescending;
+        _primaryRoundingText = sort.PrimaryRounding?.ToString(CultureInfo.InvariantCulture);
+        _secondarySortColumn = SortableColumns.FirstOrDefault(c => c.PropertyName == sort.SecondarySortProperty)
+                               ?? SortableColumns.First(c => c.PropertyName is null);
+        _secondaryDescending = sort.SecondaryDescending;
 
         // Load column visibility
         var prefs = preferencesService.Preferences;
@@ -109,6 +184,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
         _showVolumeM3Column = prefs.ShowCompVolumeM3Column;
         _showMarginColumn = prefs.ShowCompMarginColumn;
         _showMarginPctColumn = prefs.ShowCompMarginPctColumn;
+        _showRoundedColumn = prefs.ShowCompRoundedColumn;
 
         // Auto-select first two structures
         if (Structures.Count >= 2)
@@ -127,6 +203,28 @@ public partial class MarketComparisonViewModel : ViewModelBase
         }
     }
 
+    private void OnFiltersApplied()
+    {
+        SaveFilterSettings();
+        if (SourceStructure is not null && DestStructure is not null)
+        {
+            CompareCommand.Execute(null);
+        }
+    }
+
+    private void OnFiltersCleared()
+    {
+        // Reset sort to defaults
+        PrimarySortColumn = SortableColumns.First(c => c.PropertyName == "MarginPercent");
+        PrimaryDescending = true;
+        PrimaryRoundingText = null;
+        SecondarySortColumn = SortableColumns.First(c => c.PropertyName is null);
+        SecondaryDescending = false;
+
+        SaveFilterSettings();
+        SaveSortSettings();
+    }
+
     private void OnSyncCompleted()
     {
         if (SourceStructure is not null && DestStructure is not null)
@@ -137,7 +235,22 @@ public partial class MarketComparisonViewModel : ViewModelBase
 
     partial void OnSearchTextChanged(string? value)
     {
-        ResultsView?.Refresh();
+        _ = DebouncedSearchAsync();
+    }
+
+    private async Task DebouncedSearchAsync()
+    {
+        _searchCts?.Cancel();
+        _searchCts = new CancellationTokenSource();
+        var token = _searchCts.Token;
+
+        try
+        {
+            await Task.Delay(1000, token);
+            if (!token.IsCancellationRequested)
+                ResultsView?.Refresh();
+        }
+        catch (TaskCanceledException) { }
     }
 
     partial void OnShowIconColumnChanged(bool value) => SaveColumnPreferences();
@@ -152,6 +265,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
     partial void OnShowVolumeM3ColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowMarginColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowMarginPctColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowRoundedColumnChanged(bool value) => SaveColumnPreferences();
 
     private void SaveColumnPreferences()
     {
@@ -168,6 +282,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
         prefs.ShowCompVolumeM3Column = ShowVolumeM3Column;
         prefs.ShowCompMarginColumn = ShowMarginColumn;
         prefs.ShowCompMarginPctColumn = ShowMarginPctColumn;
+        prefs.ShowCompRoundedColumn = ShowRoundedColumn;
         _preferencesService.Save();
     }
 
@@ -178,20 +293,25 @@ public partial class MarketComparisonViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ClearFilters()
+    private void ApplySort()
     {
-        MinSellPriceText = null;
-        MaxSellPriceText = null;
-        MinSellVolumeText = null;
-        MaxSellVolumeText = null;
-        MinMarginText = null;
-        MaxMarginText = null;
-        MinMarginPercentText = null;
-        MaxMarginPercentText = null;
-        MinVolumeText = null;
-        MaxVolumeText = null;
-        MaxResultsText = "500";
-        SaveFilterSettings();
+        if (Results.Count == 0) return;
+
+        var comparer = BuildComparer();
+        var sorted = Results.OrderBy(r => r, comparer).ToList();
+
+        Results.Clear();
+        foreach (var row in sorted)
+        {
+            row.RoundedSortValue = comparer.GetRoundedPrimaryValue(row);
+            Results.Add(row);
+        }
+
+        var view = new DataGridCollectionView(Results);
+        view.Filter = FilterRow;
+        ResultsView = view;
+
+        SaveSortSettings();
     }
 
     [RelayCommand]
@@ -211,6 +331,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
             Results.Clear();
 
             SaveFilterSettings();
+            SaveSortSettings();
 
             var filters = _preferencesService.Preferences.ComparisonFilters;
             var excluded = _preferencesService.Preferences.ExcludedTypeIds;
@@ -222,6 +343,8 @@ public partial class MarketComparisonViewModel : ViewModelBase
                 maxSellPrice: filters.MaxSellPrice,
                 minSellVolume: filters.MinSellVolume,
                 maxSellVolume: filters.MaxSellVolume,
+                minDestSellVolume: filters.MinDestSellVolume,
+                maxDestSellVolume: filters.MaxDestSellVolume,
                 minMargin: filters.MinMargin,
                 maxMargin: filters.MaxMargin,
                 minMarginPercent: filters.MinMarginPercent,
@@ -231,9 +354,19 @@ public partial class MarketComparisonViewModel : ViewModelBase
                 excludedTypeIds: excluded.Count > 0 ? excluded : null,
                 maxResults: filters.MaxResults);
 
-            foreach (var dto in dtos)
+            var rows = dtos.Select(dto => new MarketComparisonRow(dto)).ToList();
+
+            // Apply bucketed sort if a primary column is selected
+            var comparer = BuildComparer();
+            if (PrimarySortColumn.PropertyName is not null)
             {
-                Results.Add(new MarketComparisonRow(dto));
+                rows.Sort(comparer);
+            }
+
+            foreach (var row in rows)
+            {
+                row.RoundedSortValue = comparer.GetRoundedPrimaryValue(row);
+                Results.Add(row);
             }
 
             var view = new DataGridCollectionView(Results);
@@ -252,20 +385,43 @@ public partial class MarketComparisonViewModel : ViewModelBase
         }
     }
 
+    private RoundedMarketComparer BuildComparer()
+    {
+        return new RoundedMarketComparer(
+            PrimarySortColumn.PropertyName,
+            PrimaryDescending,
+            TryParseDouble(PrimaryRoundingText),
+            SecondarySortColumn.PropertyName,
+            SecondaryDescending);
+    }
+
+    private void SaveSortSettings()
+    {
+        var sort = _preferencesService.Preferences.ComparisonSort;
+        sort.PrimarySortProperty = PrimarySortColumn.PropertyName;
+        sort.PrimaryDescending = PrimaryDescending;
+        sort.PrimaryRounding = TryParseDouble(PrimaryRoundingText);
+        sort.SecondarySortProperty = SecondarySortColumn.PropertyName;
+        sort.SecondaryDescending = SecondaryDescending;
+        _preferencesService.Save();
+    }
+
     private void SaveFilterSettings()
     {
         var filters = _preferencesService.Preferences.ComparisonFilters;
-        filters.MinSellPrice = TryParseDouble(MinSellPriceText);
-        filters.MaxSellPrice = TryParseDouble(MaxSellPriceText);
-        filters.MinSellVolume = TryParseLong(MinSellVolumeText);
-        filters.MaxSellVolume = TryParseLong(MaxSellVolumeText);
-        filters.MinMargin = TryParseDouble(MinMarginText);
-        filters.MaxMargin = TryParseDouble(MaxMarginText);
-        filters.MinMarginPercent = TryParseDouble(MinMarginPercentText);
-        filters.MaxMarginPercent = TryParseDouble(MaxMarginPercentText);
-        filters.MinVolume = TryParseDouble(MinVolumeText);
-        filters.MaxVolume = TryParseDouble(MaxVolumeText);
-        filters.MaxResults = TryParseInt(MaxResultsText) ?? 500;
+        filters.MinSellPrice = _minSellPrice.AsDouble();
+        filters.MaxSellPrice = _maxSellPrice.AsDouble();
+        filters.MinSellVolume = _minSourceVolume.AsLong();
+        filters.MaxSellVolume = _maxSourceVolume.AsLong();
+        filters.MinDestSellVolume = _minDestVolume.AsLong();
+        filters.MaxDestSellVolume = _maxDestVolume.AsLong();
+        filters.MinMargin = _minMargin.AsDouble();
+        filters.MaxMargin = _maxMargin.AsDouble();
+        filters.MinMarginPercent = _minMarginPercent.AsDouble();
+        filters.MaxMarginPercent = _maxMarginPercent.AsDouble();
+        filters.MinVolume = _minVolume.AsDouble();
+        filters.MaxVolume = _maxVolume.AsDouble();
+        filters.MaxResults = _maxResults.AsInt() ?? 500;
         _preferencesService.Save();
     }
 
@@ -280,8 +436,8 @@ public partial class MarketComparisonViewModel : ViewModelBase
         var tokens = SearchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (var token in tokens)
         {
-            if (!FuzzyMatch(row.TypeName, token) &&
-                !FuzzyMatch(row.Category, token))
+            if (!SearchHelpers.FuzzyMatch(row.TypeName, token) &&
+                !SearchHelpers.FuzzyMatch(row.Category, token))
             {
                 return false;
             }
@@ -290,29 +446,6 @@ public partial class MarketComparisonViewModel : ViewModelBase
         return true;
     }
 
-    private static bool FuzzyMatch(string text, string pattern)
-    {
-        var ti = 0;
-        var pi = 0;
-        var textSpan = text.AsSpan();
-        var patternSpan = pattern.AsSpan();
-
-        while (ti < textSpan.Length && pi < patternSpan.Length)
-        {
-            if (char.ToLowerInvariant(textSpan[ti]) == char.ToLowerInvariant(patternSpan[pi]))
-                pi++;
-            ti++;
-        }
-
-        return pi == patternSpan.Length;
-    }
-
     private static double? TryParseDouble(string? text)
         => double.TryParse(text, CultureInfo.InvariantCulture, out var v) ? v : null;
-
-    private static long? TryParseLong(string? text)
-        => long.TryParse(text, CultureInfo.InvariantCulture, out var v) ? v : null;
-
-    private static int? TryParseInt(string? text)
-        => int.TryParse(text, CultureInfo.InvariantCulture, out var v) ? v : null;
 }
