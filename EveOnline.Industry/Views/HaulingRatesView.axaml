@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
+             x:Class="EveOnline.Industry.Views.HaulingRatesView"
+             x:DataType="vm:HaulingRatesViewModel">
+
+    <ScrollViewer>
+        <StackPanel Spacing="24" MaxWidth="900" HorizontalAlignment="Left">
+
+            <TextBlock Text="Hauling Rates"
+                       FontSize="24"
+                       FontWeight="SemiBold"/>
+
+            <!-- Add Route Section -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="ADD ROUTE"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="Define hauling rates for routes between locations. Per m&#xB3; rate is used to calculate transport cost per unit in Market Compare."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <!-- Location fields -->
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Pickup" FontSize="11" Opacity="0.6"/>
+                        <AutoCompleteBox ItemsSource="{Binding KnownLocationNames}"
+                                         Text="{Binding PickupName, Mode=TwoWay}"
+                                         Watermark="e.g. Jita 4-4"
+                                         FilterMode="ContainsOrdinal"
+                                         MinWidth="280"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Dropoff" FontSize="11" Opacity="0.6"/>
+                        <AutoCompleteBox ItemsSource="{Binding KnownLocationNames}"
+                                         Text="{Binding DropoffName, Mode=TwoWay}"
+                                         Watermark="e.g. C-J6MT Keepstar"
+                                         FilterMode="ContainsOrdinal"
+                                         MinWidth="280"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Rate fields -->
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Per m&#xB3; Rate (ISK)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding PerM3RateText, Mode=TwoWay}"
+                                 Watermark="e.g. 300"
+                                 Width="130"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Minimum Rate (ISK)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MinimumRateText, Mode=TwoWay}"
+                                 Watermark="e.g. 10000000"
+                                 Width="130"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Full Load Rate (ISK)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding FullLoadRateText, Mode=TwoWay}"
+                                 Watermark="e.g. 15000000"
+                                 Width="130"/>
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Full Load Capacity (m&#xB3;)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding FullLoadCapacityText, Mode=TwoWay}"
+                                 Watermark="e.g. 340000"
+                                 Width="130"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <Button Content="Add Route"
+                        Command="{Binding AddRouteCommand}"
+                        HorizontalAlignment="Left"/>
+
+                <TextBlock Text="{Binding ValidationMessage}"
+                           IsVisible="{Binding ValidationMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="Orange"
+                           FontSize="12"/>
+            </StackPanel>
+
+            <!-- Routes List Section -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="ROUTES"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <DataGrid x:CompileBindings="False"
+                          ItemsSource="{Binding Routes}"
+                          SelectedItem="{Binding SelectedRoute}"
+                          IsReadOnly="True"
+                          AutoGenerateColumns="False"
+                          CanUserResizeColumns="True"
+                          GridLinesVisibility="Horizontal"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                          MinHeight="150"
+                          MaxHeight="400">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Pickup" Binding="{Binding PickupName}" Width="200"/>
+                        <DataGridTextColumn Header="Dropoff" Binding="{Binding DropoffName}" Width="200"/>
+                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate, StringFormat={}{0:#\,##0}}" Width="110"/>
+                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate, StringFormat={}{0:#\,##0.##}}" Width="90"/>
+                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate, StringFormat={}{0:#\,##0}}" Width="110"/>
+                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3, StringFormat={}{0:#\,##0}}" Width="110"/>
+                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, StringFormat={}{0:#\,##0.##}}" Width="100"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <Button Content="Remove Selected"
+                        Command="{Binding RemoveRouteCommand}"
+                        IsEnabled="{Binding SelectedRoute, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        HorizontalAlignment="Left"/>
+            </StackPanel>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -81,6 +81,8 @@ public partial class App : Application
             new StructureSettingsService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<ThemeService>(sp =>
             new ThemeService(sp.GetRequiredService<UserPreferencesService>()));
+        services.AddSingleton<HaulingRateService>(sp =>
+            new HaulingRateService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<StructureMarketRepository>();
         services.AddSingleton<MarketSyncService>();
         services.AddHttpClient("sde", client =>

@@ -27,6 +27,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
     private readonly UserPreferencesService _preferencesService;
     private readonly StructureMarketRepository _repository;
     private readonly MarketSyncService? _syncService;
+    private readonly HaulingRateService? _haulingRateService;
 
     private CancellationTokenSource? _searchCts;
 
@@ -80,6 +81,12 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty] private bool _showMarginColumn = true;
     [ObservableProperty] private bool _showMarginPctColumn = true;
     [ObservableProperty] private bool _showRoundedColumn;
+    [ObservableProperty] private bool _showTransportCostColumn = true;
+    [ObservableProperty] private bool _showNetMarginColumn = true;
+    [ObservableProperty] private bool _showNetMarginPctColumn = true;
+
+    // Hauling route
+    [ObservableProperty] private HaulingRoute? _selectedHaulingRoute;
 
     // Sort settings
     [ObservableProperty] private SortColumnOption _primarySortColumn;
@@ -108,16 +115,20 @@ public partial class MarketComparisonViewModel : ViewModelBase
 
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
 
+    public ObservableCollection<HaulingRoute> HaulingRoutes => _haulingRateService?.Routes ?? new();
+
     public MarketComparisonViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
         StructureMarketRepository repository,
+        HaulingRateService? haulingRateService = null,
         MarketSyncService? syncService = null)
     {
         _structureSettings = structureSettings;
         _preferencesService = preferencesService;
         _repository = repository;
         _syncService = syncService;
+        _haulingRateService = haulingRateService;
 
         // Build filter fields
         _minSellPrice = new FilterField("Min", "e.g. 1000");
@@ -187,6 +198,16 @@ public partial class MarketComparisonViewModel : ViewModelBase
         _showMarginColumn = prefs.ShowCompMarginColumn;
         _showMarginPctColumn = prefs.ShowCompMarginPctColumn;
         _showRoundedColumn = prefs.ShowCompRoundedColumn;
+        _showTransportCostColumn = prefs.ShowCompTransportCostColumn;
+        _showNetMarginColumn = prefs.ShowCompNetMarginColumn;
+        _showNetMarginPctColumn = prefs.ShowCompNetMarginPctColumn;
+
+        // Restore selected hauling route
+        if (prefs.SelectedHaulingRouteId is not null && _haulingRateService is not null)
+        {
+            _selectedHaulingRoute = _haulingRateService.Routes
+                .FirstOrDefault(r => r.Id == prefs.SelectedHaulingRouteId);
+        }
 
         // Auto-select first two structures
         if (Structures.Count >= 2)
@@ -268,6 +289,40 @@ public partial class MarketComparisonViewModel : ViewModelBase
     partial void OnShowMarginColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowMarginPctColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowRoundedColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowTransportCostColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowNetMarginColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowNetMarginPctColumnChanged(bool value) => SaveColumnPreferences();
+
+    partial void OnSelectedHaulingRouteChanged(HaulingRoute? value)
+    {
+        _preferencesService.Preferences.SelectedHaulingRouteId = value?.Id;
+        _preferencesService.Save();
+        ApplyHaulingCosts();
+    }
+
+    private void ApplyHaulingCosts()
+    {
+        foreach (var row in Results)
+        {
+            if (SelectedHaulingRoute is not null && row.Volume.HasValue)
+            {
+                var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
+                row.TransportCost = transportCost;
+                row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
+                row.NetMarginPercent = row.NetMargin.HasValue && row.SourceBestSell is > 0
+                    ? row.NetMargin.Value / row.SourceBestSell.Value * 100.0
+                    : null;
+            }
+            else
+            {
+                row.TransportCost = null;
+                row.NetMargin = null;
+                row.NetMarginPercent = null;
+            }
+        }
+
+        ResultsView?.Refresh();
+    }
 
     private void SaveColumnPreferences()
     {
@@ -285,6 +340,9 @@ public partial class MarketComparisonViewModel : ViewModelBase
         prefs.ShowCompMarginColumn = ShowMarginColumn;
         prefs.ShowCompMarginPctColumn = ShowMarginPctColumn;
         prefs.ShowCompRoundedColumn = ShowRoundedColumn;
+        prefs.ShowCompTransportCostColumn = ShowTransportCostColumn;
+        prefs.ShowCompNetMarginColumn = ShowNetMarginColumn;
+        prefs.ShowCompNetMarginPctColumn = ShowNetMarginPctColumn;
         _preferencesService.Save();
     }
 
@@ -358,6 +416,23 @@ public partial class MarketComparisonViewModel : ViewModelBase
             {
                 row.RoundedSortValue = comparer.GetRoundedPrimaryValue(row);
                 Results.Add(row);
+            }
+
+            // Apply hauling costs before creating the view
+            if (SelectedHaulingRoute is not null)
+            {
+                foreach (var row in rows)
+                {
+                    if (row.Volume.HasValue)
+                    {
+                        var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
+                        row.TransportCost = transportCost;
+                        row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
+                        row.NetMarginPercent = row.NetMargin.HasValue && row.SourceBestSell is > 0
+                            ? row.NetMargin.Value / row.SourceBestSell.Value * 100.0
+                            : null;
+                    }
+                }
             }
 
             var view = new DataGridCollectionView(Results);

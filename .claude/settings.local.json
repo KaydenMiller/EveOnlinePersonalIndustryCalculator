@@ -5,7 +5,8 @@
       "Bash(sqlite3:*)",
       "Bash(dotnet restore:*)",
       "WebSearch",
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "WebFetch(domain:www.imperialtranscontinentallogistics.com)"
     ]
   }
 }

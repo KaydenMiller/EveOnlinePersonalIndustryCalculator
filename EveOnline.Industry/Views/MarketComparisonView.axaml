@@ -65,6 +65,21 @@
                         IsEnabled="{Binding !IsLoading}"
                         VerticalAlignment="Bottom"/>
 
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Hauling Route" FontSize="11" Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding HaulingRoutes}"
+                              SelectedItem="{Binding SelectedHaulingRoute}"
+                              PlaceholderText="None"
+                              MinWidth="250"
+                              VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:HaulingRoute">
+                                <TextBlock Text="{Binding DisplayName}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
                 <Button Content="Columns" VerticalAlignment="Bottom">
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedLeft">
@@ -82,6 +97,9 @@
                                 <CheckBox Content="Margin" IsChecked="{Binding ShowMarginColumn}"/>
                                 <CheckBox Content="Margin %" IsChecked="{Binding ShowMarginPctColumn}"/>
                                 <CheckBox Content="Rounded" IsChecked="{Binding ShowRoundedColumn}"/>
+                                <CheckBox Content="Transport Cost" IsChecked="{Binding ShowTransportCostColumn}"/>
+                                <CheckBox Content="Net Margin" IsChecked="{Binding ShowNetMarginColumn}"/>
+                                <CheckBox Content="Net Margin %" IsChecked="{Binding ShowNetMarginPctColumn}"/>
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -193,6 +211,12 @@
                                    IsVisible="{Binding Data.ShowMarginPctColumn, Source={StaticResource Proxy}}"/>
                 <DataGridTextColumn Header="Rounded" Binding="{Binding RoundedSortValue, StringFormat={}{0:F2}}" Width="90"
                                    IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Transport" Binding="{Binding TransportCost, StringFormat={}{0:#\,##0.00}}" Width="110"
+                                   IsVisible="{Binding Data.ShowTransportCostColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Net Margin" Binding="{Binding NetMargin, StringFormat={}{0:#\,##0.00}}" Width="120"
+                                   IsVisible="{Binding Data.ShowNetMarginColumn, Source={StaticResource Proxy}}"/>
+                <DataGridTextColumn Header="Net %" Binding="{Binding NetMarginPercent, StringFormat={}{0:F2}}" Width="80"
+                                   IsVisible="{Binding Data.ShowNetMarginPctColumn, Source={StaticResource Proxy}}"/>
             </DataGrid.Columns>
         </DataGrid>
 

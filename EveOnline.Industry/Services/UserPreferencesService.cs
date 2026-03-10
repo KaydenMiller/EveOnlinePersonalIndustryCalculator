@@ -36,6 +36,10 @@ public class UserPreferences
     public MarketComparisonSortSettings ComparisonSort { get; set; } = new();
     public List<long> ExcludedTypeIds { get; set; } = [];
 
+    // Hauling routes
+    public List<SavedHaulingRoute> HaulingRoutes { get; set; } = [];
+    public string? SelectedHaulingRouteId { get; set; }
+
     // SDE update tracking
     public string? SdeMd5Hash { get; set; }
 
@@ -53,6 +57,11 @@ public class UserPreferences
     public bool ShowCompMarginColumn { get; set; } = true;
     public bool ShowCompMarginPctColumn { get; set; } = true;
     public bool ShowCompRoundedColumn { get; set; }
+
+    // Hauling columns in comparison view
+    public bool ShowCompTransportCostColumn { get; set; } = true;
+    public bool ShowCompNetMarginColumn { get; set; } = true;
+    public bool ShowCompNetMarginPctColumn { get; set; } = true;
 }
 
 public class SavedStructure
@@ -61,6 +70,17 @@ public class SavedStructure
     public string Name { get; set; } = "";
     public string LocationType { get; set; } = "PlayerStructure";
     public long RegionId { get; set; }
+}
+
+public class SavedHaulingRoute
+{
+    public string Id { get; set; } = "";
+    public string PickupName { get; set; } = "";
+    public string DropoffName { get; set; } = "";
+    public double MinimumRate { get; set; }
+    public double PerM3Rate { get; set; }
+    public double? FullLoadRate { get; set; }
+    public double? FullLoadCapacityM3 { get; set; }
 }
 
 public class UserPreferencesService

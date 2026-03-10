@@ -28,6 +28,11 @@ public class MarketComparisonRow
 
     // Set by ViewModel after bucketed sort
     public double? RoundedSortValue { get; set; }
+
+    // Set by ViewModel after hauling route selection
+    public double? TransportCost { get; set; }
+    public double? NetMargin { get; set; }
+    public double? NetMarginPercent { get; set; }
     public double? SellPriceDelta { get; }
     public double? SourceSpread { get; }
     public double? DestSpread { get; }

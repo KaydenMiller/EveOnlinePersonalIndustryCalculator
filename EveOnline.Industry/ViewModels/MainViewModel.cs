@@ -55,6 +55,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly MarketSyncService? _marketSyncService;
     private readonly StructureMarketRepository? _marketRepository;
     private readonly SdeUpdateService? _sdeUpdateService;
+    private readonly HaulingRateService? _haulingRateService;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
@@ -81,7 +82,8 @@ public partial class MainViewModel : ViewModelBase
         UserPreferencesService preferencesService,
         MarketSyncService marketSyncService,
         StructureMarketRepository marketRepository,
-        SdeUpdateService sdeUpdateService)
+        SdeUpdateService sdeUpdateService,
+        HaulingRateService haulingRateService)
     {
         _esi = esi;
         _authentication = authentication;
@@ -92,6 +94,7 @@ public partial class MainViewModel : ViewModelBase
         _marketSyncService = marketSyncService;
         _marketRepository = marketRepository;
         _sdeUpdateService = sdeUpdateService;
+        _haulingRateService = haulingRateService;
         InitializeNavigation();
         _ = TryRestoreSession();
         _ = LoadLastSyncTime();
@@ -196,8 +199,16 @@ public partial class MainViewModel : ViewModelBase
             Label = "Market Compare",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
-                ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _marketSyncService)
+                ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketSyncService)
                 : new MarketComparisonViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Hauling Rates",
+            Factory = () => new HaulingRatesViewModel(
+                _structureSettings,
+                _haulingRateService ?? new HaulingRateService(new UserPreferencesService()))
         });
 
         _allNavigationItems.Add(new NavigationItem
