@@ -49,6 +49,7 @@
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
                   CanUserResizeColumns="True"
+                  CanUserReorderColumns="True"
                   CanUserSortColumns="True"
                   GridLinesVisibility="Horizontal"
                   BorderThickness="1"

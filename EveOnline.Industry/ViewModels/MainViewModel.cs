@@ -28,6 +28,9 @@ public partial class MainViewModel : ViewModelBase
     private string _characterName = "";
 
     [ObservableProperty]
+    private string? _characterPortraitUrl;
+
+    [ObservableProperty]
     private bool _isAuthenticated;
 
     [ObservableProperty]
@@ -51,6 +54,9 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     private string _syncCooldownText = "";
+
+    [ObservableProperty]
+    private bool _isSyncAvailable = true;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
 
@@ -78,6 +84,11 @@ public partial class MainViewModel : ViewModelBase
     /// Returns true if the user confirms, false if they cancel.
     /// </summary>
     public Func<string, string, Task<bool>>? ConfirmAction { get; set; }
+
+    private bool CanExecuteEsiSync() => !IsSyncing && IsSyncAvailable;
+
+    partial void OnIsSyncingChanged(bool value) => EsiSyncCommand.NotifyCanExecuteChanged();
+    partial void OnIsSyncAvailableChanged(bool value) => EsiSyncCommand.NotifyCanExecuteChanged();
 
     public MainViewModel()
     {
@@ -139,6 +150,7 @@ public partial class MainViewModel : ViewModelBase
         if (_lastSyncedAt is null)
         {
             SyncCooldownText = "";
+            IsSyncAvailable = true;
             return;
         }
 
@@ -148,10 +160,12 @@ public partial class MainViewModel : ViewModelBase
         if (remaining.TotalSeconds <= 0)
         {
             SyncCooldownText = "Sync available";
+            IsSyncAvailable = true;
         }
         else
         {
-            SyncCooldownText = $"Next sync in {(int)remaining.TotalMinutes}m";
+            SyncCooldownText = $"Next sync in {(int)Math.Ceiling(remaining.TotalMinutes)}m";
+            IsSyncAvailable = false;
         }
     }
 
@@ -232,6 +246,7 @@ public partial class MainViewModel : ViewModelBase
             if (result is not null)
             {
                 CharacterName = result.Name;
+                CharacterPortraitUrl = $"https://images.evetech.net/characters/{(long)result.CharacterId}/portrait?size=64";
                 _authenticatedCharacterId = result.CharacterId;
                 IsAuthenticated = true;
                 StatusMessage = $"Logged in as {result.Name}";
@@ -311,9 +326,9 @@ public partial class MainViewModel : ViewModelBase
         }
 
         if (selected is not null && NavigationItems.Contains(selected))
-        {
             SelectedNavigationItem = selected;
-        }
+        else
+            SelectedNavigationItem = NavigationItems.FirstOrDefault();
     }
 
     partial void OnIsAuthenticatedChanged(bool value)
@@ -357,6 +372,7 @@ public partial class MainViewModel : ViewModelBase
             if (result is not null)
             {
                 CharacterName = result.Name;
+                CharacterPortraitUrl = $"https://images.evetech.net/characters/{(long)result.CharacterId}/portrait?size=64";
                 _authenticatedCharacterId = result.CharacterId;
                 IsAuthenticated = true;
                 StatusMessage = $"Logged in as {result.Name}";
@@ -373,27 +389,30 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private async Task HandleLogout()
+    {
+        if (_authenticatedCharacterId is null) return;
+        if (IsSyncing) { StatusMessage = "Wait for sync to complete"; return; }
+
+        try
+        {
+            await _authentication.Logout(_authenticatedCharacterId.Value);
+            _authenticatedCharacterId = null;
+            CharacterName = "";
+            CharacterPortraitUrl = null;
+            IsAuthenticated = false;
+            StatusMessage = "Ready";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Logout failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanExecuteEsiSync))]
     private async Task EsiSync()
     {
         if (_marketSyncService is null) return;
-
-        // Check 30-minute cooldown
-        if (_lastSyncedAt.HasValue)
-        {
-            var elapsed = DateTimeOffset.UtcNow - _lastSyncedAt.Value;
-            if (elapsed < SyncCooldown)
-            {
-                var minutesAgo = (int)elapsed.TotalMinutes;
-                var confirmed = ConfirmAction is not null && await ConfirmAction.Invoke(
-                    "Sync Cooldown",
-                    $"Last sync was {minutesAgo} minute{(minutesAgo == 1 ? "" : "s")} ago.\n\n" +
-                    "ESI market data is cached for 5 minutes, so syncing more often " +
-                    "than every 30 minutes provides little benefit.\n\n" +
-                    "Sync anyway?");
-
-                if (!confirmed) return;
-            }
-        }
 
         try
         {

@@ -25,6 +25,12 @@ public class EsiTokenProvider : ITokenProvider
         _clientId = authOptions.Value.ClientId;
     }
 
+    public void ClearCache()
+    {
+        _cachedToken = null;
+        _tokenExpiry = Instant.MinValue;
+    }
+
     public async Task<string?> GetAccessTokenAsync(CancellationToken cancellationToken = default)
     {
         var now = SystemClock.Instance.GetCurrentInstant();

@@ -94,6 +94,9 @@ public class UserPreferences
 
     // Persisted DataGrid column widths (outer key = grid key, inner key = column header)
     public Dictionary<string, Dictionary<string, double>> ColumnWidths { get; set; } = new();
+
+    // Persisted DataGrid column order (key = grid key, value = column keys in display order)
+    public Dictionary<string, List<string>> ColumnOrder { get; set; } = new();
 }
 
 public class ComparisonHistoryEntry

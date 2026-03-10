@@ -117,6 +117,7 @@
                           IsReadOnly="False"
                           AutoGenerateColumns="False"
                           CanUserResizeColumns="True"
+                          CanUserReorderColumns="True"
                           GridLinesVisibility="Horizontal"
                           BorderThickness="1"
                           BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"

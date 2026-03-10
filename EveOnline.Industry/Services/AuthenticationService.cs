@@ -15,16 +15,25 @@ public class AuthenticationService
 {
     private readonly CharacterRepository _characterRepository;
     private readonly IBrowserLauncher _browserLauncher;
+    private readonly ITokenProvider _tokenProvider;
     private readonly EveOnlineAuthOptions _authOptions;
 
     public AuthenticationService(
         CharacterRepository characterRepository,
         IBrowserLauncher browserLauncher,
+        ITokenProvider tokenProvider,
         IOptions<EveOnlineAuthOptions> authOptions)
     {
         _characterRepository = characterRepository;
         _browserLauncher = browserLauncher;
+        _tokenProvider = tokenProvider;
         _authOptions = authOptions.Value;
+    }
+
+    public async Task Logout(CharacterId esiCharacterId)
+    {
+        _tokenProvider.ClearCache();
+        await _characterRepository.DeleteCharacter(esiCharacterId);
     }
 
     public async Task<AuthenticationResult?> TryRestoreSession(CancellationToken cancellationToken = default)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
@@ -9,7 +10,7 @@ using EveOnline.Industry.Services;
 namespace EveOnline.Industry.Helpers;
 
 /// <summary>
-/// Attached behavior that persists DataGrid column widths per grid.
+/// Attached behavior that persists DataGrid column widths and display order per grid.
 /// Usage: helpers:DataGridColumnWidthBehavior.GridKey="ComparisonGrid"
 /// Set DataGridColumnWidthBehavior.PreferencesService in App.axaml.cs during DI setup.
 /// </summary>
@@ -57,7 +58,8 @@ public static class DataGridColumnWidthBehavior
     private static void SetupGrid(DataGrid dataGrid, string gridKey)
     {
         RestoreWidths(dataGrid, gridKey);
-        SubscribeToWidthChanges(dataGrid);
+        RestoreOrder(dataGrid, gridKey);
+        SubscribeToChanges(dataGrid);
     }
 
     private static void RestoreWidths(DataGrid dataGrid, string gridKey)
@@ -76,10 +78,37 @@ public static class DataGridColumnWidthBehavior
         }
     }
 
-    private static void SubscribeToWidthChanges(DataGrid dataGrid)
+    private static void RestoreOrder(DataGrid dataGrid, string gridKey)
     {
-        var handlers = new List<(DataGridColumn Col, EventHandler<AvaloniaPropertyChangedEventArgs> Handler)>();
+        if (PreferencesService is null) return;
+        if (!PreferencesService.Preferences.ColumnOrder.TryGetValue(gridKey, out var savedOrder)) return;
+        if (savedOrder.Count == 0) return;
 
+        // Build mapping: saved key -> target display index
+        var targetIndices = new Dictionary<string, int>();
+        for (var i = 0; i < savedOrder.Count; i++)
+            targetIndices[savedOrder[i]] = i;
+
+        // Collect columns that have a saved position, sorted by target index.
+        // Assigning DisplayIndex from lowest to highest avoids intermediate validation issues.
+        var assignments = new List<(DataGridColumn Col, int Target)>();
+        for (var i = 0; i < dataGrid.Columns.Count; i++)
+        {
+            var col = dataGrid.Columns[i];
+            var colKey = GetColumnKey(col, i);
+            if (targetIndices.TryGetValue(colKey, out var target) && target < dataGrid.Columns.Count)
+                assignments.Add((col, target));
+        }
+
+        assignments.Sort((a, b) => a.Target.CompareTo(b.Target));
+        foreach (var (col, target) in assignments)
+            col.DisplayIndex = target;
+    }
+
+    private static void SubscribeToChanges(DataGrid dataGrid)
+    {
+        // Width changes on each column
+        var handlers = new List<(DataGridColumn Col, EventHandler<AvaloniaPropertyChangedEventArgs> Handler)>();
         for (var i = 0; i < dataGrid.Columns.Count; i++)
         {
             var col = dataGrid.Columns[i];
@@ -92,10 +121,15 @@ public static class DataGridColumnWidthBehavior
             handlers.Add((col, handler));
         }
 
+        // Column reorder (DisplayIndex is not an AvaloniaProperty, so use DataGrid-level event)
+        EventHandler<DataGridColumnEventArgs> reorderHandler = (_, _) => ScheduleSave(dataGrid);
+        dataGrid.ColumnReordered += reorderHandler;
+
         _cleanups[dataGrid] = () =>
         {
             foreach (var (col, handler) in handlers)
                 col.PropertyChanged -= handler;
+            dataGrid.ColumnReordered -= reorderHandler;
         };
 
         dataGrid.DetachedFromVisualTree += OnDetached;
@@ -155,6 +189,7 @@ public static class DataGridColumnWidthBehavior
         var gridKey = GetGridKey(dataGrid);
         if (string.IsNullOrEmpty(gridKey)) return;
 
+        // Save widths
         var widths = new Dictionary<string, double>();
         for (var i = 0; i < dataGrid.Columns.Count; i++)
         {
@@ -162,8 +197,15 @@ public static class DataGridColumnWidthBehavior
             if (col.ActualWidth <= 0) continue;
             widths[GetColumnKey(col, i)] = col.ActualWidth;
         }
-
         PreferencesService.Preferences.ColumnWidths[gridKey] = widths;
+
+        // Save column order (keys in display-index order)
+        var order = dataGrid.Columns
+            .Select((col, i) => (Key: GetColumnKey(col, i), col.DisplayIndex))
+            .OrderBy(x => x.DisplayIndex)
+            .Select(x => x.Key)
+            .ToList();
+        PreferencesService.Preferences.ColumnOrder[gridKey] = order;
     }
 
     private static string GetColumnKey(DataGridColumn column, int index)

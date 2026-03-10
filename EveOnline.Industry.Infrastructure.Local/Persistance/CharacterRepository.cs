@@ -25,6 +25,19 @@ public class CharacterRepository
         return character;
     }
 
+    public async Task DeleteCharacter(CharacterId esiCharacterId)
+    {
+        var character = await _dbContext.Characters
+            .Include(x => x.AuthToken)
+            .SingleOrDefaultAsync(x => x.EsiCharacterId == esiCharacterId);
+
+        if (character is not null)
+        {
+            _dbContext.Characters.Remove(character);
+            await _dbContext.SaveChangesAsync();
+        }
+    }
+
     public Task UpsertCharacter(Character character)
     {
         var existingCharacter =

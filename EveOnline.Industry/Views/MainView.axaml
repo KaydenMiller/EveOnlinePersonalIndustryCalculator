@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
              mc:Ignorable="d" d:DesignWidth="1024" d:DesignHeight="600"
              x:Class="EveOnline.Industry.Views.MainView"
              x:DataType="vm:MainViewModel">
@@ -47,6 +48,8 @@
                             Spacing="8"
                             VerticalAlignment="Center"
                             IsVisible="{Binding IsAuthenticated}">
+                    <Image Width="24" Height="24"
+                           asyncImageLoader:ImageLoader.Source="{Binding CharacterPortraitUrl}"/>
                     <TextBlock Text="{Binding CharacterName}"
                                Foreground="White"
                                FontWeight="SemiBold"
@@ -79,10 +82,18 @@
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 IsVisible="{Binding !IsAuthenticated}"/>
-                        <TextBlock Text="{Binding CharacterName}"
-                                   IsVisible="{Binding IsAuthenticated}"
-                                   Margin="4,0,0,0"
-                                   FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding IsAuthenticated}" Margin="4,0,0,0">
+                            <Image Width="32" Height="32"
+                                   asyncImageLoader:ImageLoader.Source="{Binding CharacterPortraitUrl}"/>
+                            <TextBlock Text="{Binding CharacterName}"
+                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button Content="Logout"
+                                Command="{Binding HandleLogoutCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                IsVisible="{Binding IsAuthenticated}"/>
                     </StackPanel>
 
                     <!-- Navigation Section -->
@@ -154,8 +165,7 @@
                         <Button Content="Sync ESI Data"
                                 Command="{Binding EsiSyncCommand}"
                                 HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                IsEnabled="{Binding !IsSyncing}"/>
+                                HorizontalContentAlignment="Center"/>
                         <ProgressBar IsIndeterminate="True"
                                      IsVisible="{Binding IsSyncing}"
                                      Margin="0,4,0,0"/>
