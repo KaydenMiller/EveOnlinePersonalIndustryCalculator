@@ -1,6 +1,8 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
@@ -298,16 +300,11 @@ public partial class MarketComparisonViewModel : ViewModelBase
         if (Results.Count == 0) return;
 
         var comparer = BuildComparer();
-        var sorted = Results.OrderBy(r => r, comparer).ToList();
-
-        Results.Clear();
-        foreach (var row in sorted)
-        {
+        foreach (var row in Results)
             row.RoundedSortValue = comparer.GetRoundedPrimaryValue(row);
-            Results.Add(row);
-        }
 
         var view = new DataGridCollectionView(Results);
+        AddSortDescriptions(view);
         view.Filter = FilterRow;
         ResultsView = view;
 
@@ -356,13 +353,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
 
             var rows = dtos.Select(dto => new MarketComparisonRow(dto)).ToList();
 
-            // Apply bucketed sort if a primary column is selected
             var comparer = BuildComparer();
-            if (PrimarySortColumn.PropertyName is not null)
-            {
-                rows.Sort(comparer);
-            }
-
             foreach (var row in rows)
             {
                 row.RoundedSortValue = comparer.GetRoundedPrimaryValue(row);
@@ -370,6 +361,7 @@ public partial class MarketComparisonViewModel : ViewModelBase
             }
 
             var view = new DataGridCollectionView(Results);
+            AddSortDescriptions(view);
             view.Filter = FilterRow;
             ResultsView = view;
 
@@ -393,6 +385,54 @@ public partial class MarketComparisonViewModel : ViewModelBase
             TryParseDouble(PrimaryRoundingText),
             SecondarySortColumn.PropertyName,
             SecondaryDescending);
+    }
+
+    private void AddSortDescriptions(DataGridCollectionView view)
+    {
+        if (PrimarySortColumn.PropertyName is not null)
+        {
+            var dir = PrimaryDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+            var rounding = TryParseDouble(PrimaryRoundingText);
+            view.SortDescriptions.Add(DataGridSortDescription.FromPath(
+                PrimarySortColumn.PropertyName, dir, new PropertyValueComparer(rounding)));
+        }
+
+        if (SecondarySortColumn.PropertyName is not null)
+        {
+            var dir = SecondaryDescending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+            view.SortDescriptions.Add(DataGridSortDescription.FromPath(
+                SecondarySortColumn.PropertyName, dir, new PropertyValueComparer()));
+        }
+    }
+
+    private sealed class PropertyValueComparer : IComparer
+    {
+        private readonly double? _rounding;
+
+        public PropertyValueComparer(double? rounding = null) => _rounding = rounding;
+
+        public int Compare(object? x, object? y)
+        {
+            var a = Round(ToDouble(x));
+            var b = Round(ToDouble(y));
+            if (a is null && b is null) return 0;
+            if (a is null) return 1;
+            if (b is null) return -1;
+            return a.Value.CompareTo(b.Value);
+        }
+
+        private double? Round(double? value) =>
+            value.HasValue && _rounding is > 0
+                ? Math.Floor(value.Value / _rounding.Value) * _rounding.Value
+                : value;
+
+        private static double? ToDouble(object? obj) => obj switch
+        {
+            double d => d,
+            long l => l,
+            int i => i,
+            _ => null
+        };
     }
 
     private void SaveSortSettings()

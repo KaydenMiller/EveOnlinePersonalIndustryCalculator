@@ -145,8 +145,9 @@ public class LocalDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
 
-            // Composite index for aggregate queries that partition by buy/sell
-            e.HasIndex(x => new { x.MarketItemId, x.IsBuyOrder });
+            // Covering index for aggregate queries: lets SQLite answer MIN/MAX/SUM
+            // on Price and VolumeRemaining entirely from the index
+            e.HasIndex(x => new { x.MarketItemId, x.IsBuyOrder, x.Price, x.VolumeRemaining });
         });
     }
 }

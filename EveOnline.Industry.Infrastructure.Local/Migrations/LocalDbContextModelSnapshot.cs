@@ -188,7 +188,7 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("MarketItemId", "IsBuyOrder");
+                    b.HasIndex("MarketItemId", "IsBuyOrder", "Price", "VolumeRemaining");
 
                     b.ToTable("order_infos", (string)null);
                 });

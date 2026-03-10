@@ -15,6 +15,7 @@ using EveOnline.Industry.StaticData.Infrastructure;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.ViewModels;
 using EveOnline.Industry.Views;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -112,6 +113,17 @@ public partial class App : Application
             context.Database.Migrate();
             return true;
         }, null);
+
+        // Apply SQLite PRAGMAs for local DB (WAL, cache, mmap, etc.)
+        var localConnection = (SqliteConnection)dbContext.Database.GetDbConnection();
+        localConnection.Open();
+        SqlitePragmas.ApplyLocalDbPragmas(localConnection);
+
+        // Apply read-only PRAGMAs for SDE database
+        var sdeContext = provider.GetRequiredService<EveOnlineDbContext>();
+        var sdeConnection = (SqliteConnection)sdeContext.Database.GetDbConnection();
+        sdeConnection.Open();
+        SqlitePragmas.ApplySdeReadOnlyPragmas(sdeConnection);
 
         // Resolve ThemeService to trigger initialization (applies saved theme)
         provider.GetRequiredService<ThemeService>();

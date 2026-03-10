@@ -1,4 +1,5 @@
 using System.Text;
+using Dapper;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates.Market;
 using Microsoft.Data.Sqlite;
@@ -9,15 +10,18 @@ namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 public class StructureMarketRepository
 {
     private readonly LocalDbContext _dbContext;
+    private readonly string _readConnectionString;
 
-    public StructureMarketRepository(LocalDbContext dbContext)
+    public StructureMarketRepository(LocalDbContext dbContext, LocalDbConnectionString connectionString)
     {
         _dbContext = dbContext;
+        _readConnectionString = connectionString.Value;
     }
 
     public async Task<StructureMarket?> GetByStructureId(StructureId structureId)
     {
         return await _dbContext.StructureMarkets
+            .AsNoTracking()
             .Include(m => m.Items)
             .ThenInclude(i => i.Orders)
             .SingleOrDefaultAsync(m => m.Id == structureId);
@@ -26,6 +30,7 @@ public class StructureMarketRepository
     public async Task<List<StructureMarket>> GetAll()
     {
         return await _dbContext.StructureMarkets
+            .AsNoTracking()
             .Include(m => m.Items)
             .ThenInclude(i => i.Orders)
             .ToListAsync();
@@ -34,12 +39,14 @@ public class StructureMarketRepository
     public async Task<bool> HasData(StructureId structureId)
     {
         return await _dbContext.StructureMarkets
+            .AsNoTracking()
             .AnyAsync(m => m.Id == structureId);
     }
 
     public async Task<DateTimeOffset?> GetLatestSyncTimeAsync()
     {
         var latest = await _dbContext.StructureMarkets
+            .AsNoTracking()
             .OrderByDescending(m => m.SyncedAt)
             .FirstOrDefaultAsync();
 
@@ -64,10 +71,9 @@ public class StructureMarketRepository
         IReadOnlyList<long>? excludedTypeIds = null,
         int maxResults = 500)
     {
-        var connection = _dbContext.Database.GetDbConnection();
+        using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
-
-        await using var command = connection.CreateCommand();
+        SqlitePragmas.ApplyLocalDbPragmas(connection);
 
         var sql = new StringBuilder("""
             WITH source_agg AS (
@@ -106,130 +112,97 @@ public class StructureMarketRepository
             WHERE 1=1
             """);
 
-        command.Parameters.Add(new SqliteParameter("@sourceId", sourceStructureId));
-        command.Parameters.Add(new SqliteParameter("@destId", destStructureId));
+        var parameters = new DynamicParameters();
+        parameters.Add("sourceId", sourceStructureId);
+        parameters.Add("destId", destStructureId);
 
         if (minSellPrice.HasValue)
         {
             sql.Append(" AND s.BestSellPrice >= @minSellPrice");
-            command.Parameters.Add(new SqliteParameter("@minSellPrice", minSellPrice.Value));
+            parameters.Add("minSellPrice", minSellPrice.Value);
         }
         if (maxSellPrice.HasValue)
         {
             sql.Append(" AND s.BestSellPrice <= @maxSellPrice");
-            command.Parameters.Add(new SqliteParameter("@maxSellPrice", maxSellPrice.Value));
+            parameters.Add("maxSellPrice", maxSellPrice.Value);
         }
         if (minSellVolume.HasValue)
         {
             sql.Append(" AND s.SellVolume >= @minSellVolume");
-            command.Parameters.Add(new SqliteParameter("@minSellVolume", minSellVolume.Value));
+            parameters.Add("minSellVolume", minSellVolume.Value);
         }
         if (maxSellVolume.HasValue)
         {
             sql.Append(" AND s.SellVolume <= @maxSellVolume");
-            command.Parameters.Add(new SqliteParameter("@maxSellVolume", maxSellVolume.Value));
+            parameters.Add("maxSellVolume", maxSellVolume.Value);
         }
         if (minDestSellVolume.HasValue)
         {
             sql.Append(" AND d.SellVolume >= @minDestSellVolume");
-            command.Parameters.Add(new SqliteParameter("@minDestSellVolume", minDestSellVolume.Value));
+            parameters.Add("minDestSellVolume", minDestSellVolume.Value);
         }
         if (maxDestSellVolume.HasValue)
         {
             sql.Append(" AND d.SellVolume <= @maxDestSellVolume");
-            command.Parameters.Add(new SqliteParameter("@maxDestSellVolume", maxDestSellVolume.Value));
+            parameters.Add("maxDestSellVolume", maxDestSellVolume.Value);
         }
         if (minMargin.HasValue)
         {
             sql.Append(" AND (d.BestBuyPrice - s.BestSellPrice) >= @minMargin");
-            command.Parameters.Add(new SqliteParameter("@minMargin", minMargin.Value));
+            parameters.Add("minMargin", minMargin.Value);
         }
         if (maxMargin.HasValue)
         {
             sql.Append(" AND (d.BestBuyPrice - s.BestSellPrice) <= @maxMargin");
-            command.Parameters.Add(new SqliteParameter("@maxMargin", maxMargin.Value));
+            parameters.Add("maxMargin", maxMargin.Value);
         }
         if (minMarginPercent.HasValue)
         {
             sql.Append(" AND CASE WHEN s.BestSellPrice > 0 THEN (d.BestBuyPrice - s.BestSellPrice) / s.BestSellPrice * 100.0 ELSE NULL END >= @minMarginPct");
-            command.Parameters.Add(new SqliteParameter("@minMarginPct", minMarginPercent.Value));
+            parameters.Add("minMarginPct", minMarginPercent.Value);
         }
         if (maxMarginPercent.HasValue)
         {
             sql.Append(" AND CASE WHEN s.BestSellPrice > 0 THEN (d.BestBuyPrice - s.BestSellPrice) / s.BestSellPrice * 100.0 ELSE NULL END <= @maxMarginPct");
-            command.Parameters.Add(new SqliteParameter("@maxMarginPct", maxMarginPercent.Value));
+            parameters.Add("maxMarginPct", maxMarginPercent.Value);
         }
         if (minVolume.HasValue)
         {
             sql.Append(" AND s.Volume >= @minVolume");
-            command.Parameters.Add(new SqliteParameter("@minVolume", minVolume.Value));
+            parameters.Add("minVolume", minVolume.Value);
         }
         if (maxVolume.HasValue)
         {
             sql.Append(" AND s.Volume <= @maxVolume");
-            command.Parameters.Add(new SqliteParameter("@maxVolume", maxVolume.Value));
+            parameters.Add("maxVolume", maxVolume.Value);
         }
         if (excludedTypeIds is { Count: > 0 })
         {
-            // Build parameterized IN list: @ex0, @ex1, ...
             var paramNames = new List<string>(excludedTypeIds.Count);
             for (var i = 0; i < excludedTypeIds.Count; i++)
             {
-                var paramName = $"@ex{i}";
-                paramNames.Add(paramName);
-                command.Parameters.Add(new SqliteParameter(paramName, excludedTypeIds[i]));
+                var paramName = $"ex{i}";
+                paramNames.Add($"@{paramName}");
+                parameters.Add(paramName, excludedTypeIds[i]);
             }
             sql.Append($" AND s.TypeId NOT IN ({string.Join(',', paramNames)})");
         }
 
         sql.Append(" ORDER BY Margin DESC");
         sql.Append(" LIMIT @maxResults");
-        command.Parameters.Add(new SqliteParameter("@maxResults", maxResults));
+        parameters.Add("maxResults", maxResults);
 
-        command.CommandText = sql.ToString();
-
-        var results = new List<MarketComparisonDto>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            results.Add(new MarketComparisonDto
-            {
-                TypeId = reader.GetInt64(reader.GetOrdinal("TypeId")),
-                TypeName = reader.GetString(reader.GetOrdinal("TypeName")),
-                CategoryPath = reader.IsDBNull(reader.GetOrdinal("CategoryPath"))
-                    ? string.Empty
-                    : reader.GetString(reader.GetOrdinal("CategoryPath")),
-                Volume = reader.IsDBNull(reader.GetOrdinal("Volume"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("Volume")),
-                SourceBestSell = reader.IsDBNull(reader.GetOrdinal("SourceBestSell"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("SourceBestSell")),
-                SourceBestBuy = reader.IsDBNull(reader.GetOrdinal("SourceBestBuy"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("SourceBestBuy")),
-                SourceSellVolume = reader.GetInt64(reader.GetOrdinal("SourceSellVolume")),
-                SourceBuyVolume = reader.GetInt64(reader.GetOrdinal("SourceBuyVolume")),
-                DestBestSell = reader.IsDBNull(reader.GetOrdinal("DestBestSell"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("DestBestSell")),
-                DestBestBuy = reader.IsDBNull(reader.GetOrdinal("DestBestBuy"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("DestBestBuy")),
-                DestSellVolume = reader.GetInt64(reader.GetOrdinal("DestSellVolume")),
-                DestBuyVolume = reader.GetInt64(reader.GetOrdinal("DestBuyVolume")),
-                Margin = reader.IsDBNull(reader.GetOrdinal("Margin"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("Margin")),
-                MarginPercent = reader.IsDBNull(reader.GetOrdinal("MarginPercent"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("MarginPercent"))
-            });
-        }
-
-        return results;
+        var results = await connection.QueryAsync<MarketComparisonDto>(sql.ToString(), parameters);
+        return results.AsList();
     }
 
     public async Task<List<MarketItemSummaryDto>> GetItemSummariesAsync(StructureId structureId)
     {
-        var connection = _dbContext.Database.GetDbConnection();
+        using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
+        SqlitePragmas.ApplyLocalDbPragmas(connection);
 
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
+        const string sql = """
             SELECT mi.TypeId, mi.TypeName, mi.category_path AS CategoryPath, mi.Volume,
                 MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS BestSellPrice,
                 MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS BestBuyPrice,
@@ -244,42 +217,17 @@ public class StructureMarketRepository
             ORDER BY mi.TypeName
             """;
 
-        command.Parameters.Add(new SqliteParameter("@structureId", structureId.Value));
-
-        var results = new List<MarketItemSummaryDto>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            results.Add(new MarketItemSummaryDto
-            {
-                TypeId = reader.GetInt64(reader.GetOrdinal("TypeId")),
-                TypeName = reader.GetString(reader.GetOrdinal("TypeName")),
-                CategoryPath = reader.IsDBNull(reader.GetOrdinal("CategoryPath"))
-                    ? string.Empty
-                    : reader.GetString(reader.GetOrdinal("CategoryPath")),
-                Volume = reader.IsDBNull(reader.GetOrdinal("Volume"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("Volume")),
-                BestSellPrice = reader.IsDBNull(reader.GetOrdinal("BestSellPrice"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("BestSellPrice")),
-                BestBuyPrice = reader.IsDBNull(reader.GetOrdinal("BestBuyPrice"))
-                    ? null : reader.GetDouble(reader.GetOrdinal("BestBuyPrice")),
-                TotalSellVolume = reader.GetInt64(reader.GetOrdinal("TotalSellVolume")),
-                TotalBuyVolume = reader.GetInt64(reader.GetOrdinal("TotalBuyVolume")),
-                SellOrderCount = reader.GetInt32(reader.GetOrdinal("SellOrderCount")),
-                BuyOrderCount = reader.GetInt32(reader.GetOrdinal("BuyOrderCount"))
-            });
-        }
-
-        return results;
+        var results = await connection.QueryAsync<MarketItemSummaryDto>(sql, new { structureId = structureId.Value });
+        return results.AsList();
     }
 
     public async Task<List<OrderDetailDto>> GetOrdersForTypeAsync(StructureId structureId, long typeId)
     {
-        var connection = _dbContext.Database.GetDbConnection();
+        using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
+        SqlitePragmas.ApplyLocalDbPragmas(connection);
 
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
+        const string sql = """
             SELECT o.Id AS OrderId, o.IsBuyOrder, o.Price, o.VolumeRemaining, o.VolumeTotal,
                    o.Duration, o.IssuedAt, o.LocationId, o.Range
             FROM order_infos o
@@ -290,72 +238,130 @@ public class StructureMarketRepository
                      CASE WHEN o.IsBuyOrder = 1 THEN o.Price END DESC
             """;
 
-        command.Parameters.Add(new SqliteParameter("@structureId", structureId.Value));
-        command.Parameters.Add(new SqliteParameter("@typeId", typeId));
-
-        var results = new List<OrderDetailDto>();
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            results.Add(new OrderDetailDto
-            {
-                OrderId = reader.GetInt64(reader.GetOrdinal("OrderId")),
-                IsBuyOrder = reader.GetBoolean(reader.GetOrdinal("IsBuyOrder")),
-                Price = reader.GetDouble(reader.GetOrdinal("Price")),
-                VolumeRemaining = reader.GetInt64(reader.GetOrdinal("VolumeRemaining")),
-                VolumeTotal = reader.GetInt64(reader.GetOrdinal("VolumeTotal")),
-                Duration = reader.GetInt32(reader.GetOrdinal("Duration")),
-                IssuedAt = reader.GetString(reader.GetOrdinal("IssuedAt")),
-                LocationId = reader.GetInt64(reader.GetOrdinal("LocationId")),
-                Range = reader.GetString(reader.GetOrdinal("Range"))
-            });
-        }
-
-        return results;
+        var results = await connection.QueryAsync<OrderDetailDto>(sql, new { structureId = structureId.Value, typeId });
+        return results.AsList();
     }
 
     public async Task ReplaceAsync(StructureMarket market, IProgress<(int completed, int total)>? progress = null)
     {
-        await using var transaction = await _dbContext.Database.BeginTransactionAsync();
+        var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
+        await connection.OpenAsync();
 
-        // Fast cascade delete via raw SQL — avoids loading the full entity graph
-        await _dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"DELETE FROM structure_markets WHERE id = {market.Id.Value}");
+        await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync();
 
-        // Bulk insert with change detection disabled for performance
-        var previousAutoDetect = _dbContext.ChangeTracker.AutoDetectChangesEnabled;
-        _dbContext.ChangeTracker.AutoDetectChangesEnabled = false;
-        try
+        // Cascade delete existing data for this structure
+        using (var deleteCmd = connection.CreateCommand())
         {
-            // Insert aggregate root header only (no graph traversal)
-            _dbContext.Entry(market).State = EntityState.Added;
-            await _dbContext.SaveChangesAsync();
-            _dbContext.ChangeTracker.Clear();
-
-            // Batch insert items with their orders for progress reporting
-            var items = market.Items;
-            var total = items.Count;
-            const int batchSize = 500;
-
-            for (var i = 0; i < total; i += batchSize)
-            {
-                var end = Math.Min(i + batchSize, total);
-                for (var j = i; j < end; j++)
-                {
-                    _dbContext.MarketItems.Add(items[j]);
-                }
-
-                await _dbContext.SaveChangesAsync();
-                _dbContext.ChangeTracker.Clear();
-                progress?.Report((end, total));
-            }
+            deleteCmd.Transaction = transaction;
+            deleteCmd.CommandText = "DELETE FROM structure_markets WHERE id = @id";
+            deleteCmd.Parameters.AddWithValue("@id", market.Id.Value);
+            await deleteCmd.ExecuteNonQueryAsync();
         }
-        finally
+
+        // Insert structure_markets header
+        using (var headerCmd = connection.CreateCommand())
         {
-            _dbContext.ChangeTracker.AutoDetectChangesEnabled = previousAutoDetect;
-            _dbContext.ChangeTracker.Clear();
+            headerCmd.Transaction = transaction;
+            headerCmd.CommandText = """
+                INSERT INTO structure_markets (id, StructureName, SyncedAt, TotalOrderCount, created_at, updated_at)
+                VALUES (@id, @name, @syncedAt, @totalOrders, @createdAt, @updatedAt)
+                """;
+            headerCmd.Parameters.AddWithValue("@id", market.Id.Value);
+            headerCmd.Parameters.AddWithValue("@name", market.StructureName);
+            headerCmd.Parameters.AddWithValue("@syncedAt", market.SyncedAt.ToString());
+            headerCmd.Parameters.AddWithValue("@totalOrders", market.TotalOrderCount);
+            headerCmd.Parameters.AddWithValue("@createdAt", market.CreatedAt.ToString());
+            headerCmd.Parameters.AddWithValue("@updatedAt", market.UpdatedAt.ToString());
+            await headerCmd.ExecuteNonQueryAsync();
+        }
+
+        // Prepared statement for market_items with RETURNING to get auto-increment PK
+        using var itemCmd = connection.CreateCommand();
+        itemCmd.Transaction = transaction;
+        itemCmd.CommandText = """
+            INSERT INTO market_items (StructureId, TypeId, TypeName, category_path, Volume, created_at, updated_at)
+            VALUES (@structureId, @typeId, @typeName, @categoryPath, @volume, @createdAt, @updatedAt)
+            RETURNING id
+            """;
+        var itemStructureId = itemCmd.Parameters.Add("@structureId", SqliteType.Integer);
+        var itemTypeId = itemCmd.Parameters.Add("@typeId", SqliteType.Integer);
+        var itemTypeName = itemCmd.Parameters.Add("@typeName", SqliteType.Text);
+        var itemCategoryPath = itemCmd.Parameters.Add("@categoryPath", SqliteType.Text);
+        var itemVolume = itemCmd.Parameters.Add("@volume", SqliteType.Real);
+        var itemCreatedAt = itemCmd.Parameters.Add("@createdAt", SqliteType.Text);
+        var itemUpdatedAt = itemCmd.Parameters.Add("@updatedAt", SqliteType.Text);
+        itemCmd.Prepare();
+
+        // Prepared statement for order_infos
+        using var orderCmd = connection.CreateCommand();
+        orderCmd.Transaction = transaction;
+        orderCmd.CommandText = """
+            INSERT INTO order_infos (id, MarketItemId, IsBuyOrder, Price, VolumeRemaining, VolumeTotal,
+                                     Duration, IssuedAt, LocationId, Range, created_at, updated_at)
+            VALUES (@id, @marketItemId, @isBuyOrder, @price, @volRemain, @volTotal,
+                    @duration, @issuedAt, @locationId, @range, @createdAt, @updatedAt)
+            """;
+        var orderId = orderCmd.Parameters.Add("@id", SqliteType.Integer);
+        var orderMarketItemId = orderCmd.Parameters.Add("@marketItemId", SqliteType.Integer);
+        var orderIsBuyOrder = orderCmd.Parameters.Add("@isBuyOrder", SqliteType.Integer);
+        var orderPrice = orderCmd.Parameters.Add("@price", SqliteType.Real);
+        var orderVolRemain = orderCmd.Parameters.Add("@volRemain", SqliteType.Integer);
+        var orderVolTotal = orderCmd.Parameters.Add("@volTotal", SqliteType.Integer);
+        var orderDuration = orderCmd.Parameters.Add("@duration", SqliteType.Integer);
+        var orderIssuedAt = orderCmd.Parameters.Add("@issuedAt", SqliteType.Text);
+        var orderLocationId = orderCmd.Parameters.Add("@locationId", SqliteType.Integer);
+        var orderRange = orderCmd.Parameters.Add("@range", SqliteType.Text);
+        var orderCreatedAt = orderCmd.Parameters.Add("@createdAt", SqliteType.Text);
+        var orderUpdatedAt = orderCmd.Parameters.Add("@updatedAt", SqliteType.Text);
+        orderCmd.Prepare();
+
+        var items = market.Items;
+        var total = items.Count;
+
+        for (var i = 0; i < total; i++)
+        {
+            var item = items[i];
+
+            // Insert market_item and get auto-generated PK
+            itemStructureId.Value = item.StructureId.Value;
+            itemTypeId.Value = item.TypeId;
+            itemTypeName.Value = item.TypeName;
+            itemCategoryPath.Value = item.CategoryPathRaw;
+            itemVolume.Value = item.Volume.HasValue ? item.Volume.Value : DBNull.Value;
+            itemCreatedAt.Value = item.CreatedAt.ToString();
+            itemUpdatedAt.Value = item.UpdatedAt.ToString();
+
+            var marketItemId = Convert.ToInt32(await itemCmd.ExecuteScalarAsync());
+
+            // Insert all orders for this item
+            foreach (var order in item.Orders)
+            {
+                orderId.Value = order.Id;
+                orderMarketItemId.Value = marketItemId;
+                orderIsBuyOrder.Value = order.IsBuyOrder ? 1 : 0;
+                orderPrice.Value = order.Price;
+                orderVolRemain.Value = order.VolumeRemaining;
+                orderVolTotal.Value = order.VolumeTotal;
+                orderDuration.Value = order.Duration;
+                orderIssuedAt.Value = order.IssuedAt.ToString("O");
+                orderLocationId.Value = order.LocationId;
+                orderRange.Value = order.Range;
+                orderCreatedAt.Value = order.CreatedAt.ToString();
+                orderUpdatedAt.Value = order.UpdatedAt.ToString();
+
+                await orderCmd.ExecuteNonQueryAsync();
+            }
+
+            // Report progress every 100 items
+            if ((i + 1) % 100 == 0 || i == total - 1)
+                progress?.Report((i + 1, total));
         }
 
         await transaction.CommitAsync();
+
+        // WAL checkpoint to prevent unbounded WAL growth after bulk write
+        using var checkpointCmd = connection.CreateCommand();
+        checkpointCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+        await checkpointCmd.ExecuteNonQueryAsync();
     }
 }

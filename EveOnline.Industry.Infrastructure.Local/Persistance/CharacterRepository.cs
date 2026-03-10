@@ -16,12 +16,12 @@ public class CharacterRepository
 
     public Task<List<Character>> GetCharacters()
     {
-        return _dbContext.Characters.Include(x => x.AuthToken).ToListAsync();
+        return _dbContext.Characters.AsNoTracking().Include(x => x.AuthToken).ToListAsync();
     }
 
     public Task<Character?> GetCharacter(CharacterId id)
     {
-        var character = _dbContext.Characters.SingleOrDefaultAsync(x => x.EsiCharacterId == id);
+        var character = _dbContext.Characters.AsNoTracking().SingleOrDefaultAsync(x => x.EsiCharacterId == id);
         return character;
     }
 
