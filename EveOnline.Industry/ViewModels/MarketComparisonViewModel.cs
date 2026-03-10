@@ -136,6 +136,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
     [ObservableProperty] private string? _sourceVolumeWarningText;
     [ObservableProperty] private string? _destVolumeWarningText;
     [ObservableProperty] private bool _isNetProfitPositive;
+    [ObservableProperty] private double _netProfitValue;
 
     // Search history (Phase 3E)
     public ObservableCollection<string> RecentSearches { get; } = new();
@@ -431,6 +432,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             SourceVolumeWarningText = null;
             DestVolumeWarningText = null;
             IsNetProfitPositive = false;
+            NetProfitValue = 0;
             return;
         }
 
@@ -470,6 +472,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         TotalCostText = totalCost.ToString("N0");
         GrossRevenueText = grossRevenue.ToString("N0");
         NetProfitText = netProfit.ToString("N0");
+        NetProfitValue = netProfit;
         IsNetProfitPositive = netProfit >= 0;
         CargoSpaceText = $"{cargoM3:N0} m³";
 

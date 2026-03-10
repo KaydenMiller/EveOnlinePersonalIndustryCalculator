@@ -14,6 +14,12 @@
         <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
     <ScrollViewer>
         <StackPanel Spacing="24" MaxWidth="900" HorizontalAlignment="Left">
 
@@ -114,16 +120,17 @@
                           GridLinesVisibility="Horizontal"
                           BorderThickness="1"
                           BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                          helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
                           MinHeight="150"
                           MaxHeight="400">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Pickup" Binding="{Binding PickupName}" Width="200" IsReadOnly="True"/>
                         <DataGridTextColumn Header="Dropoff" Binding="{Binding DropoffName}" Width="200" IsReadOnly="True"/>
-                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate}" Width="110"/>
-                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate}" Width="90"/>
-                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate}" Width="110"/>
-                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3}" Width="110"/>
-                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="100" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate}" Width="110" CellStyleClasses="right"/>
+                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate}" Width="90" CellStyleClasses="right"/>
+                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate}" Width="110" CellStyleClasses="right"/>
+                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3}" Width="110" CellStyleClasses="right"/>
+                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="100" CellStyleClasses="right" IsReadOnly="True"/>
                     </DataGrid.Columns>
                 </DataGrid>
 

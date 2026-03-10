@@ -16,6 +16,12 @@
         <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
     <!-- Per-view KeyBindings -->
     <UserControl.KeyBindings>
         <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}"/>
@@ -218,6 +224,7 @@
                               GridLinesVisibility="Horizontal"
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                              helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
                               Margin="0,0,0,8">
                         <DataGrid.Styles>
                             <Style Selector="DataGridRow">
@@ -249,17 +256,17 @@
                         </DataGrid.Styles>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
-                                                IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                                IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                                IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
                                                 IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAt, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
                                                 IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
-                                                IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
                         </DataGrid.Columns>
                     </DataGrid>
 
@@ -280,7 +287,8 @@
                               CanUserSortColumns="True"
                               GridLinesVisibility="Horizontal"
                               BorderThickness="1"
-                              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                              helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
                         <DataGrid.Styles>
                             <Style Selector="DataGridRow">
                                 <Setter Property="ContextMenu">
@@ -311,17 +319,17 @@
                         </DataGrid.Styles>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
-                                                IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                                IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                                IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
                                                 IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAt, StringFormat={}{0:yyyy-MM-dd}}" Width="100"
                                                 IsVisible="{Binding Data.ShowIssuedColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Days" Binding="{Binding Duration}" Width="50"
-                                                IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
+                                                CellStyleClasses="right" IsVisible="{Binding Data.ShowDaysColumn, Source={StaticResource Proxy}}"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

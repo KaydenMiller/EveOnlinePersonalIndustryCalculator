@@ -24,9 +24,10 @@ EveOnline.Industry.sln
 ├── EveOnline.Esi.Client.Extensions.DI/    # DI registration for ESI client
 ├── EveOnline.Industry/                    # Main app library (Views, ViewModels, Services)
 │   ├── Authentication/                    # OAuth 2.0 PKCE flow for EVE SSO
-│   ├── Helpers/                           # BindingProxy, LevenshteinDistance, SearchHelpers
-│   ├── Services/                          # Auth, MarketSync, StructureSettings, UserPreferences, Theme
-│   ├── ViewModels/                        # MainViewModel, StructureOrders, MarketComparison, MyOrders, Settings, BlueprintLibrary
+│   ├── Controls/                          # NumericTextBox custom control
+│   ├── Helpers/                           # BindingProxy, LevenshteinDistance, SearchHelpers, IskConverter, DataGridAutoSizeBehavior
+│   ├── Services/                          # Auth, MarketSync, StructureSettings, UserPreferences, Theme, Clipboard, Watchlist, HaulingRate
+│   ├── ViewModels/                        # MainViewModel, StructureOrders, MarketComparison, MyOrders, Settings, HaulingRates, BlueprintLibrary
 │   ├── Views/                             # Avalonia XAML views + ConfirmationDialog
 │   └── Assets/
 │       ├── sde/evedata.sqlite             # EVE SDE database (read-only, committed)
@@ -68,7 +69,7 @@ DataGrid columns aren't in the visual tree, so they can't inherit DataContext. `
 `AvaloniaUseCompiledBindingsByDefault=true` in the main csproj. DataGrids opt out with `x:CompileBindings="False"` for reflection-based bindings.
 
 ### ESI Client
-- Sub-clients: `MarketClient`, `IndustryClient`, `WalletClient`, `SkillClient` — all inherit `EsiClientBase`.
+- Sub-clients: `MarketClient`, `IndustryClient`, `WalletClient`, `SkillClient`, `UiClient` — all inherit `EsiClientBase`.
 - All use `HybridCache.GetOrCreateAsync()` with per-endpoint TTLs matching ESI cache timers.
 - ETag conditional requests via `EsiCachingExtensions`.
 - Named `"esi"` HttpClient with resilience pipeline: concurrency limiter (10) → circuit breaker → retry (3x exponential backoff).
@@ -83,6 +84,50 @@ OAuth 2.0 PKCE flow against `login.eveonline.com`. Local `HttpListener` on `http
 - `MarketSyncService` syncs market data from ESI. Uses `SemaphoreSlim(5)` for concurrency.
 - `MainViewModel` tracks last sync time and enforces a 30-minute cooldown. If user tries to sync faster, a `ConfirmationDialog` prompts for confirmation.
 - `ConfirmAction` callback pattern (`Func<string, string, Task<bool>>`) allows ViewModel to trigger modal dialogs without referencing View types. Wired in `MainView.axaml.cs` via `DataContextChanged`.
+
+### ESI UI Client (`UiClient`)
+Fire-and-forget POST endpoints for in-game UI integration:
+- `OpenMarketDetailsAsync(int typeId)` — opens market window for an item type
+- `OpenInfoWindowAsync(int typeId)` — opens info window
+- `SetWaypointAsync(long destinationId, ...)` — sets autopilot waypoint
+
+### Clipboard Service (`ClipboardService`)
+Singleton registered in DI. Provides `CopyCellAsync`, `CopyRowAsync`, `CopyGridAsync` for TSV clipboard operations. Uses `TopLevel.GetTopLevel(control)?.Clipboard`.
+
+### Watchlist Service (`WatchlistService`)
+Persists up to 10 pinned items (`TypeId`, `TypeName`, `AddedAt`) via `UserPreferencesService`. Sidebar in `MainView.axaml` shows watchlist; clicking navigates to Structure Orders pre-searched.
+
+### Hauling Rate Service (`HaulingRateService`)
+Manages hauling routes with per-m³ rate, minimum rate, full-load rate, and full-load capacity. Three-tier transport cost calculation:
+- `CalculatePerUnitCost(route, volumeM3)` — returns per-unit cost, choosing min of per-m³ vs full-load effective rate
+- `CalculateTotalTransportCost(route, volumeM3PerUnit, units)` — returns `(double Cost, TransportRateType RateType)` tuple. Applies minimum rate floor (`Math.Max`), then compares against full-load cost (`Math.Min`).
+- `TransportRateType` enum: `PerM3`, `Minimum`, `FullLoad`
+
+### DataGrid Patterns
+
+#### Auto-Size Behavior (`DataGridAutoSizeBehavior`)
+Attached behavior enabling Excel-like double-click on column header to auto-size. Usage: `helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"`. Finds column index via visual tree parent's children.
+
+#### Right-Aligned Financial Columns
+Style `DataGridCell.right` sets `HorizontalContentAlignment="Right"`. Applied via `CellStyleClasses="right"` on `DataGridTextColumn`. For `DataGridTemplateColumn`, use `HorizontalAlignment="Right"` on the inner `TextBlock`.
+
+#### ISK Formatting & Coloring
+- `IskConverter` — `IValueConverter` formatting numbers as ISK (`N0`), volume (`N0`), percentage (`N1%`), m³ (`N1`). Parameter selects format: `isk`, `vol`, `pct`, `m3`.
+- `IskBrushConverter` — `IValueConverter` returning colored brushes for positive/negative numeric values. Static `PositiveBrush`/`NegativeBrush` set by `ThemeService`.
+
+### Volume: Packaged vs Unpackaged
+Ships have two volumes in the SDE: unpackaged (assembled, e.g., Drake 252,000 m³) and packaged (transport, e.g., Drake 50,000 m³). The `invVolumes` table contains packaged volumes for ~548 ship types. `MarketSyncService` prefers packaged volume from `invVolumes` when available. ESI fallback uses `PackagedVolume ?? Volume` from `EsiTypeInfo`.
+
+### Context Menus
+DataGrid rows use context menus bound through `BindingProxy`. Common items: Copy Row, Copy All, Open Market in Game, Show Info in Game, Exclude Item, Add to Watchlist. Defined in `DataGrid.Styles > Style Selector="DataGridRow" > Setter Property="ContextMenu"`.
+
+### Keyboard Shortcuts
+- `Ctrl+1..6` → navigate to view by index (global, in `MainView.axaml`)
+- `Ctrl+Shift+S` → sync ESI data (global)
+- `Ctrl+F` → focus search box (per-view)
+- `Enter` → execute primary action (per-view)
+- `Escape` → clear search text (per-view)
+- `Ctrl+C` → copy selected DataGrid rows (per-view)
 
 ## Market Data Architecture
 
@@ -163,6 +208,46 @@ Compares prices between two structures. Uses `CompareStructuresAsync` SQL query 
 - Two-level sort: primary column (with optional rounding) + secondary column.
 - Sort settings persisted via `MarketComparisonSortSettings`.
 
+### Column Presets
+Preset buttons ("Trader", "Hauler", "Full", "Minimal") in Columns flyout toggle predefined sets of columns. Active preset persisted in `UserPreferences`.
+
+### Comparison History
+Last 10 comparison runs saved (`SourceId`, `DestId`, `SourceName`, `DestName`, `ResultCount`). History dropdown next to Compare button lets user re-run previous comparisons.
+
+### MDS (Market Day Supply)
+`SourceMds` and `DestMds` columns: `SellVolume / DailyConsumption`. Daily consumption is user-configured (manual input in header bar). See `ROADMAP.md` Phase 4E for auto-calculation via ESI market history endpoint.
+
+### Profit Calculator (Right Drawer)
+Sliding drawer panel (280px) appears when a row is selected. Sections top-to-bottom:
+1. **COSTS** — Buy Cost, Transport (with rate type label: per m³/minimum/full load), Broker Fee, Sales Tax → **Total Cost**
+2. **REVENUE** — **Gross Revenue**
+3. **Net Profit** (colored via `IskBrushConverter`) + Cargo space + ISK/m³
+
+Warnings shown when:
+- Cargo volume exceeds hauling route's full-load capacity (shows max units per load)
+- Trade units exceed source sell volume available
+- Trade units exceed destination sell volume
+
+Trading fees (broker % and sales tax %) configurable in Settings, persisted in `UserPreferences`.
+
+### Remember Last Comparison Pair
+`LastCompareSourceId` and `LastCompareDestId` in `UserPreferences` auto-restore source/dest structures on next open.
+
+## Structure Orders Page — Item Summary Panel
+Selecting an item shows a summary card with: icon (64x64), name, category breadcrumb, 6-stat grid (Best Sell, Best Buy, Spread %, Sell Vol, Buy Vol, Volume m³), and Open in Game / Show Info buttons.
+
+## Hauling Rates Page
+Define hauling routes between locations. Fields: Pickup, Dropoff, Per m³ Rate, Minimum Rate, Full Load Rate, Full Load Capacity. Routes DataGrid supports inline editing on rate columns. Effective full-load per-m³ is calculated automatically.
+
+## Settings Page Sections
+- **Display** — accounting negatives format, color palette selection
+- **Theme** — faction theme selection (accent colors)
+- **Static Data** — SDE update check/apply with progress bar
+- **Trading Fees** — default broker fee % and sales tax %
+- **Excluded Items** — manage excluded TypeIds with remove/clear
+- **Known Structures** — search by name (ESI), manual add, remove, set default
+- **Debug Tools** (`#if DEBUG` only) — repair volumes button for fixing packaged ship volumes
+
 ## Build & Run
 
 ```bash
@@ -192,13 +277,23 @@ dotnet ef dbcontext scaffold "Data Source=../EveOnline.Industry/Assets/sde/eveda
 | View | ViewModel | Status |
 |------|-----------|--------|
 | BlueprintLibraryView | BlueprintLibraryViewModel | Stub |
-| MyOrdersView | MyOrdersViewModel | Functional |
-| StructureOrdersView | StructureOrdersViewModel | Functional — master-detail TreeView + order DataGrids |
-| MarketComparisonView | MarketComparisonViewModel | Functional — cross-structure price comparison with filters & sort |
-| SettingsView | SettingsViewModel | Functional — add/remove known structures |
+| MyOrdersView | MyOrdersViewModel | Functional — context menus, clipboard |
+| StructureOrdersView | StructureOrdersViewModel | Functional — master-detail TreeView + order DataGrids, item summary, context menus |
+| MarketComparisonView | MarketComparisonViewModel | Functional — cross-structure comparison, profit calculator, column presets, history, MDS |
+| HaulingRatesView | HaulingRatesViewModel | Functional — route management with inline editing |
+| SettingsView | SettingsViewModel | Functional — structures, theme, display, fees, excluded items, debug tools |
 | MarketFilterPanelView | MarketFilterPanelViewModel | Shared component — reusable grouped filter UI |
 | ConfirmationDialog | (code-behind) | Modal dialog for sync cooldown confirmation |
 
 ## Config
 
 `appsettings.json` contains the ESI OAuth `ClientId`, `CallbackUrl`, and 26 ESI scopes. The client ID is for the EPIC app registered on the EVE developer portal.
+
+## Future Roadmap
+
+See `ROADMAP.md` for Phase 4 planned features:
+- **4A.** Blueprint Library with build cost calculator
+- **4B.** Industry Jobs view with progress bars
+- **4C.** Wallet Transaction History with P/L summaries
+- **4D.** Price History Charts (LiveCharts2.Avalonia)
+- **4E.** Market History endpoint (`GET /markets/{region_id}/history/`) for auto-calculated MDS

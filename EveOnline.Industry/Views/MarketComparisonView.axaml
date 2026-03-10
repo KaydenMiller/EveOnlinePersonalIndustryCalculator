@@ -17,6 +17,12 @@
         <helpers:IskBrushConverter x:Key="IskClr"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
     <!-- Per-view KeyBindings -->
     <UserControl.KeyBindings>
         <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}"/>
@@ -236,7 +242,8 @@
                       CanUserSortColumns="True"
                       GridLinesVisibility="Horizontal"
                       BorderThickness="1"
-                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                      helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
                 <DataGrid.Styles>
                     <Style Selector="DataGridRow">
                         <Setter Property="ContextMenu">
@@ -278,19 +285,19 @@
                     <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="200"
                                        IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Src Sell" Binding="{Binding SourceBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Src Buy" Binding="{Binding SourceBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Src Vol" Binding="{Binding SourceSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                       IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Dst Sell" Binding="{Binding DestBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Dst Buy" Binding="{Binding DestBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Dst Vol" Binding="{Binding DestSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                       IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="m&#xB3;" Binding="{Binding Volume, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="80"
-                                       IsVisible="{Binding Data.ShowVolumeM3Column, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowVolumeM3Column, Source={StaticResource Proxy}}"/>
                     <!-- Margin columns with color -->
                     <DataGridTemplateColumn Header="Margin (ISK)" Width="130" SortMemberPath="Margin"
                                             IsVisible="{Binding Data.ShowMarginColumn, Source={StaticResource Proxy}}">
@@ -298,7 +305,7 @@
                             <DataTemplate>
                                 <TextBlock Text="{Binding Margin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
                                            Foreground="{Binding Margin, Converter={StaticResource IskClr}}"
-                                           VerticalAlignment="Center" Margin="4,0"/>
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,4,0"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -308,21 +315,21 @@
                             <DataTemplate>
                                 <TextBlock Text="{Binding MarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
                                            Foreground="{Binding MarginPercent, Converter={StaticResource IskClr}}"
-                                           VerticalAlignment="Center" Margin="4,0"/>
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,4,0"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Rounded" Binding="{Binding RoundedSortValue, Converter={StaticResource IskFmt}, ConverterParameter=pct}" Width="90"
-                                       IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Transport" Binding="{Binding TransportCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"
-                                       IsVisible="{Binding Data.ShowTransportCostColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowTransportCostColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTemplateColumn Header="Net Margin" Width="120" SortMemberPath="NetMargin"
                                             IsVisible="{Binding Data.ShowNetMarginColumn, Source={StaticResource Proxy}}">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding NetMargin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
                                            Foreground="{Binding NetMargin, Converter={StaticResource IskClr}}"
-                                           VerticalAlignment="Center" Margin="4,0"/>
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,4,0"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
@@ -332,14 +339,14 @@
                             <DataTemplate>
                                 <TextBlock Text="{Binding NetMarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
                                            Foreground="{Binding NetMarginPercent, Converter={StaticResource IskClr}}"
-                                           VerticalAlignment="Center" Margin="4,0"/>
+                                           VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,4,0"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTextColumn Header="Src MDS" Binding="{Binding SourceMds, StringFormat='{}{0:N1}'}" Width="80"
-                                       IsVisible="{Binding Data.ShowSourceMdsColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceMdsColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Dst MDS" Binding="{Binding DestMds, StringFormat='{}{0:N1}'}" Width="80"
-                                       IsVisible="{Binding Data.ShowDestMdsColumn, Source={StaticResource Proxy}}"/>
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestMdsColumn, Source={StaticResource Proxy}}"/>
                 </DataGrid.Columns>
             </DataGrid>
 
@@ -428,7 +435,8 @@
                     <!-- Net Profit -->
                     <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Net Profit" FontWeight="Bold" FontSize="14"/>
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetProfitText}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetProfitText}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"
+                                   Foreground="{Binding NetProfitValue, Converter={StaticResource IskClr}}"/>
 
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Cargo" FontSize="12" Opacity="0.7" Margin="0,4,0,0"/>
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CargoSpaceText}" FontSize="12" HorizontalAlignment="Right" Margin="0,4,0,0"/>

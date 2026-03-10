@@ -13,6 +13,12 @@
         <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
 
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
     <!-- Per-view KeyBindings -->
     <UserControl.KeyBindings>
         <KeyBinding Gesture="Enter" Command="{Binding LoadOrdersCommand}"/>
@@ -46,7 +52,8 @@
                   CanUserSortColumns="True"
                   GridLinesVisibility="Horizontal"
                   BorderThickness="1"
-                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                  helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
             <DataGrid.Styles>
                 <Style Selector="DataGridRow">
                     <Setter Property="ContextMenu">
@@ -69,13 +76,17 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
                 <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>
-                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"/>
-                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="110"/>
-                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"/>
+                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                    CellStyleClasses="right"/>
+                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="110"
+                                    CellStyleClasses="right"/>
+                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"
+                                    CellStyleClasses="right"/>
                 <DataGridTextColumn Header="Location" Binding="{Binding LocationId}" Width="120"/>
                 <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"/>
                 <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate}" Width="140"/>
-                <DataGridTextColumn Header="Escrow" Binding="{Binding Escrow, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="100"/>
+                <DataGridTextColumn Header="Escrow" Binding="{Binding Escrow, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="100"
+                                    CellStyleClasses="right"/>
             </DataGrid.Columns>
         </DataGrid>
 
