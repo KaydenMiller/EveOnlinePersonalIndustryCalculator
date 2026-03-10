@@ -6,7 +6,9 @@
       "Bash(dotnet restore:*)",
       "WebSearch",
       "Bash(wc:*)",
-      "WebFetch(domain:www.imperialtranscontinentallogistics.com)"
+      "WebFetch(domain:www.imperialtranscontinentallogistics.com)",
+      "WebFetch(domain:www.nngroup.com)",
+      "WebFetch(domain:www.fuzzwork.co.uk)"
     ]
   }
 }

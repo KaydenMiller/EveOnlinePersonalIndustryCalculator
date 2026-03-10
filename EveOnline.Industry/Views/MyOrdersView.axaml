@@ -3,9 +3,14 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="EveOnline.Industry.Views.MyOrdersView"
              x:DataType="vm:MyOrdersViewModel">
+
+    <UserControl.Resources>
+        <helpers:IskConverter x:Key="IskFmt"/>
+    </UserControl.Resources>
 
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -27,6 +32,7 @@
 
         <!-- Orders DataGrid -->
         <DataGrid Grid.Row="1"
+                  x:CompileBindings="False"
                   ItemsSource="{Binding Orders}"
                   IsReadOnly="True"
                   AutoGenerateColumns="False"
@@ -38,13 +44,13 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
                 <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>
-                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, StringFormat=N2}" Width="120"/>
-                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining}" Width="110"/>
-                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal}" Width="90"/>
+                <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"/>
+                <DataGridTextColumn Header="Vol Remaining" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="110"/>
+                <DataGridTextColumn Header="Vol Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"/>
                 <DataGridTextColumn Header="Location" Binding="{Binding LocationId}" Width="120"/>
                 <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"/>
                 <DataGridTextColumn Header="Issued" Binding="{Binding IssuedAtDate}" Width="140"/>
-                <DataGridTextColumn Header="Escrow" Binding="{Binding Escrow, StringFormat=N2}" Width="100"/>
+                <DataGridTextColumn Header="Escrow" Binding="{Binding Escrow, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="100"/>
             </DataGrid.Columns>
         </DataGrid>
 

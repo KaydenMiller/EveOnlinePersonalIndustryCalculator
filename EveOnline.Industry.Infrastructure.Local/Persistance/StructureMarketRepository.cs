@@ -4,11 +4,19 @@ using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates.Market;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using NodaTime;
+using NodaTime.Text;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
 public class StructureMarketRepository
 {
+    // Must match the pattern used by EntityFrameworkCore.Sqlite.NodaTime
+    private static readonly InstantPattern SqliteInstantPattern =
+        InstantPattern.CreateWithInvariantCulture("uuuu'-'MM'-'dd' 'HH':'mm':'ss'.'FFFFFFFFF");
+
+    private static string FormatInstant(Instant instant) => SqliteInstantPattern.Format(instant);
+
     private readonly LocalDbContext _dbContext;
     private readonly string _readConnectionString;
 
@@ -268,10 +276,10 @@ public class StructureMarketRepository
                 """;
             headerCmd.Parameters.AddWithValue("@id", market.Id.Value);
             headerCmd.Parameters.AddWithValue("@name", market.StructureName);
-            headerCmd.Parameters.AddWithValue("@syncedAt", market.SyncedAt.ToString());
+            headerCmd.Parameters.AddWithValue("@syncedAt", FormatInstant(market.SyncedAt));
             headerCmd.Parameters.AddWithValue("@totalOrders", market.TotalOrderCount);
-            headerCmd.Parameters.AddWithValue("@createdAt", market.CreatedAt.ToString());
-            headerCmd.Parameters.AddWithValue("@updatedAt", market.UpdatedAt.ToString());
+            headerCmd.Parameters.AddWithValue("@createdAt", FormatInstant(market.CreatedAt));
+            headerCmd.Parameters.AddWithValue("@updatedAt", FormatInstant(market.UpdatedAt));
             await headerCmd.ExecuteNonQueryAsync();
         }
 
@@ -328,8 +336,8 @@ public class StructureMarketRepository
             itemTypeName.Value = item.TypeName;
             itemCategoryPath.Value = item.CategoryPathRaw;
             itemVolume.Value = item.Volume.HasValue ? item.Volume.Value : DBNull.Value;
-            itemCreatedAt.Value = item.CreatedAt.ToString();
-            itemUpdatedAt.Value = item.UpdatedAt.ToString();
+            itemCreatedAt.Value = FormatInstant(item.CreatedAt);
+            itemUpdatedAt.Value = FormatInstant(item.UpdatedAt);
 
             var marketItemId = Convert.ToInt32(await itemCmd.ExecuteScalarAsync());
 
@@ -346,8 +354,8 @@ public class StructureMarketRepository
                 orderIssuedAt.Value = order.IssuedAt.ToString("O");
                 orderLocationId.Value = order.LocationId;
                 orderRange.Value = order.Range;
-                orderCreatedAt.Value = order.CreatedAt.ToString();
-                orderUpdatedAt.Value = order.UpdatedAt.ToString();
+                orderCreatedAt.Value = FormatInstant(order.CreatedAt);
+                orderUpdatedAt.Value = FormatInstant(order.UpdatedAt);
 
                 await orderCmd.ExecuteNonQueryAsync();
             }
@@ -363,5 +371,35 @@ public class StructureMarketRepository
         using var checkpointCmd = connection.CreateCommand();
         checkpointCmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
         await checkpointCmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
+    /// Returns distinct TypeIds where the stored TypeName indicates the SDE didn't know the type at sync time.
+    /// </summary>
+    public async Task<List<int>> GetUnknownTypeIdsAsync()
+    {
+        using var connection = new SqliteConnection(_readConnectionString);
+        var results = await connection.QueryAsync<int>(
+            "SELECT DISTINCT TypeId FROM market_items WHERE TypeName LIKE 'Unknown (%)'");
+        return results.ToList();
+    }
+
+    /// <summary>
+    /// Updates TypeName, category_path, and Volume for all market_items matching the given TypeId.
+    /// </summary>
+    public async Task UpdateTypeInfoAsync(int typeId, string typeName, string categoryPath, double? volume)
+    {
+        var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = """
+            UPDATE market_items
+            SET TypeName = @typeName, category_path = @categoryPath, Volume = @volume
+            WHERE TypeId = @typeId
+            """;
+        cmd.Parameters.AddWithValue("@typeName", typeName);
+        cmd.Parameters.AddWithValue("@categoryPath", categoryPath);
+        cmd.Parameters.AddWithValue("@volume", volume.HasValue ? volume.Value : DBNull.Value);
+        cmd.Parameters.AddWithValue("@typeId", typeId);
+        await cmd.ExecuteNonQueryAsync();
     }
 }

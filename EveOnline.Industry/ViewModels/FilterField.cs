@@ -28,9 +28,9 @@ public partial class FilterField : ObservableObject
         _text = defaultValue;
     }
 
-    public double? AsDouble() => double.TryParse(Text, CultureInfo.InvariantCulture, out var v) ? v : null;
-    public long? AsLong() => long.TryParse(Text, CultureInfo.InvariantCulture, out var v) ? v : null;
-    public int? AsInt() => int.TryParse(Text, CultureInfo.InvariantCulture, out var v) ? v : null;
+    public double? AsDouble() => double.TryParse(Text?.Replace(",", ""), CultureInfo.InvariantCulture, out var v) ? v : null;
+    public long? AsLong() => long.TryParse(Text?.Replace(",", ""), CultureInfo.InvariantCulture, out var v) ? v : null;
+    public int? AsInt() => int.TryParse(Text?.Replace(",", ""), CultureInfo.InvariantCulture, out var v) ? v : null;
 
     public void Clear() => Text = DefaultValue;
 }

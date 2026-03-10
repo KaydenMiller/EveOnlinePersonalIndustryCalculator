@@ -43,6 +43,10 @@ public class UserPreferences
     // SDE update tracking
     public string? SdeMd5Hash { get; set; }
 
+    // Display formatting
+    public bool UseAccountingNegatives { get; set; }
+    public string NegativeColorPalette { get; set; } = "None";
+
     // Comparison column visibility
     public bool ShowCompIconColumn { get; set; } = true;
     public bool ShowCompCategoryColumn { get; set; } = true;

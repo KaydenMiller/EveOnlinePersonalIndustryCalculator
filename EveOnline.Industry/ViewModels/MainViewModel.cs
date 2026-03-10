@@ -98,6 +98,21 @@ public partial class MainViewModel : ViewModelBase
         InitializeNavigation();
         _ = TryRestoreSession();
         _ = LoadLastSyncTime();
+        _ = ResolveUnknownTypes();
+    }
+
+    private async Task ResolveUnknownTypes()
+    {
+        if (_marketSyncService is null) return;
+
+        try
+        {
+            await _marketSyncService.ResolveUnknownTypesAsync();
+        }
+        catch
+        {
+            // Non-critical — unknown items will be resolved on next startup
+        }
     }
 
     private async Task LoadLastSyncTime()
@@ -214,9 +229,9 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Settings",
-            Factory = () => _esi is not null && _authenticatedCharacterId is not null
-                ? new SettingsViewModel(_structureSettings, _themeService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService)
-                : new SettingsViewModel(_structureSettings, _themeService, _sdeUpdateService)
+            Factory = () => _esi is not null && _authenticatedCharacterId is not null && _preferencesService is not null
+                ? new SettingsViewModel(_structureSettings, _themeService, _preferencesService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService)
+                : new SettingsViewModel(_structureSettings, _themeService, _preferencesService ?? new UserPreferencesService(), _sdeUpdateService)
         });
 
         RefreshNavigationItems();

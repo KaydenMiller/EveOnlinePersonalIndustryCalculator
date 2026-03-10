@@ -13,6 +13,7 @@ using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.StaticData.Infrastructure;
+using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.ViewModels;
 using EveOnline.Industry.Views;
@@ -24,6 +25,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
+using Serilog.Formatting.Compact;
 
 namespace EveOnline.Industry;
 
@@ -52,9 +54,17 @@ public partial class App : Application
         var esiClientVersion = Assembly.GetAssembly(typeof(EsiClient))?.GetName().Version?.ToString();
         var userAgent = $"EPIC/{appVersion} ({mainainerEmail}; +{projectGithub}) EveOnline.Esi.Client/{esiClientVersion} ASPDOTNETCORE/9.0";
 
+        var logDirectory = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "EPIC", "logs");
+        Directory.CreateDirectory(logDirectory);
+
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.Information()
             .WriteTo.Console()
+            .WriteTo.File(
+                new CompactJsonFormatter(),
+                Path.Combine(logDirectory, "epic-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 7)
             .CreateLogger();
 
         var services = new ServiceCollection();
@@ -134,6 +144,10 @@ public partial class App : Application
         localConnection.Open();
         SqlitePragmas.ApplyLocalDbPragmas(localConnection);
 
+        // Fix NodaTime Instant columns that were stored with ISO 8601 'T' format
+        // instead of SQLite-compatible space format expected by EntityFrameworkCore.Sqlite.NodaTime
+        FixNodaTimeInstantFormat(localConnection);
+
         // Apply read-only PRAGMAs for SDE database
         var sdeContext = provider.GetRequiredService<EveOnlineDbContext>();
         var sdeConnection = (SqliteConnection)sdeContext.Database.GetDbConnection();
@@ -142,6 +156,11 @@ public partial class App : Application
 
         // Resolve ThemeService to trigger initialization (applies saved theme)
         provider.GetRequiredService<ThemeService>();
+
+        // Initialize display format converters from saved preferences
+        var userPrefs = provider.GetRequiredService<UserPreferencesService>();
+        IskConverter.UseAccountingNegatives = userPrefs.Preferences.UseAccountingNegatives;
+        SettingsViewModel.ApplyColorPalette(userPrefs.Preferences.NegativeColorPalette);
 
         var vm = provider.GetRequiredService<MainViewModel>();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -163,6 +182,29 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void FixNodaTimeInstantFormat(SqliteConnection connection)
+    {
+        // Replaces 'T' with ' ' and strips trailing 'Z' in Instant columns
+        // so they match the 'uuuu-MM-dd HH:mm:ss' format expected by EF NodaTime.
+        string[] fixups =
+        [
+            "UPDATE structure_markets SET SyncedAt = REPLACE(REPLACE(SyncedAt, 'T', ' '), 'Z', '') WHERE SyncedAt LIKE '%T%'",
+            "UPDATE structure_markets SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
+            "UPDATE structure_markets SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
+            "UPDATE market_items SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
+            "UPDATE market_items SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
+            "UPDATE order_infos SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
+            "UPDATE order_infos SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
+        ];
+
+        foreach (var sql in fixups)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
     }
 
     private void DisableAvaloniaDataAnnotationValidation()

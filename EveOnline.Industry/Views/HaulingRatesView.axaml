@@ -4,9 +4,15 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:controls="clr-namespace:EveOnline.Industry.Controls"
              mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="600"
              x:Class="EveOnline.Industry.Views.HaulingRatesView"
              x:DataType="vm:HaulingRatesViewModel">
+
+    <UserControl.Resources>
+        <helpers:IskConverter x:Key="IskFmt"/>
+    </UserControl.Resources>
 
     <ScrollViewer>
         <StackPanel Spacing="24" MaxWidth="900" HorizontalAlignment="Left">
@@ -53,30 +59,30 @@
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Per m&#xB3; Rate (ISK)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding PerM3RateText, Mode=TwoWay}"
-                                 Watermark="e.g. 300"
-                                 Width="130"/>
+                        <controls:NumericTextBox Text="{Binding PerM3RateText, Mode=TwoWay}"
+                                                 Watermark="e.g. 300"
+                                                 Width="130"/>
                     </StackPanel>
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="Minimum Rate (ISK)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding MinimumRateText, Mode=TwoWay}"
-                                 Watermark="e.g. 10000000"
-                                 Width="130"/>
+                        <controls:NumericTextBox Text="{Binding MinimumRateText, Mode=TwoWay}"
+                                                 Watermark="e.g. 10,000,000"
+                                                 Width="130"/>
                     </StackPanel>
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="Full Load Rate (ISK)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding FullLoadRateText, Mode=TwoWay}"
-                                 Watermark="e.g. 15000000"
-                                 Width="130"/>
+                        <controls:NumericTextBox Text="{Binding FullLoadRateText, Mode=TwoWay}"
+                                                 Watermark="e.g. 15,000,000"
+                                                 Width="130"/>
                     </StackPanel>
 
                     <StackPanel Spacing="2">
                         <TextBlock Text="Full Load Capacity (m&#xB3;)" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding FullLoadCapacityText, Mode=TwoWay}"
-                                 Watermark="e.g. 340000"
-                                 Width="130"/>
+                        <controls:NumericTextBox Text="{Binding FullLoadCapacityText, Mode=TwoWay}"
+                                                 Watermark="e.g. 340,000"
+                                                 Width="130"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -112,11 +118,11 @@
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Pickup" Binding="{Binding PickupName}" Width="200"/>
                         <DataGridTextColumn Header="Dropoff" Binding="{Binding DropoffName}" Width="200"/>
-                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate, StringFormat={}{0:#\,##0}}" Width="110"/>
-                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate, StringFormat={}{0:#\,##0.##}}" Width="90"/>
-                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate, StringFormat={}{0:#\,##0}}" Width="110"/>
-                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3, StringFormat={}{0:#\,##0}}" Width="110"/>
-                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, StringFormat={}{0:#\,##0.##}}" Width="100"/>
+                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"/>
+                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="90"/>
+                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"/>
+                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="110"/>
+                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="100"/>
                     </DataGrid.Columns>
                 </DataGrid>
 

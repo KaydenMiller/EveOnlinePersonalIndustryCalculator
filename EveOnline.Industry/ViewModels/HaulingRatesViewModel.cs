@@ -53,16 +53,16 @@ public partial class HaulingRatesViewModel : ViewModelBase
             return;
         }
 
-        if (!double.TryParse(PerM3RateText, CultureInfo.InvariantCulture, out var perM3Rate) || perM3Rate <= 0)
+        if (!double.TryParse(PerM3RateText?.Replace(",", ""), CultureInfo.InvariantCulture, out var perM3Rate) || perM3Rate <= 0)
         {
             ValidationMessage = "Per m\u00b3 rate is required and must be a positive number.";
             return;
         }
 
-        double.TryParse(MinimumRateText, CultureInfo.InvariantCulture, out var minimumRate);
+        double.TryParse(MinimumRateText?.Replace(",", ""), CultureInfo.InvariantCulture, out var minimumRate);
 
-        double? fullLoadRate = double.TryParse(FullLoadRateText, CultureInfo.InvariantCulture, out var flr) ? flr : null;
-        double? fullLoadCapacity = double.TryParse(FullLoadCapacityText, CultureInfo.InvariantCulture, out var flc) ? flc : null;
+        double? fullLoadRate = double.TryParse(FullLoadRateText?.Replace(",", ""), CultureInfo.InvariantCulture, out var flr) ? flr : null;
+        double? fullLoadCapacity = double.TryParse(FullLoadCapacityText?.Replace(",", ""), CultureInfo.InvariantCulture, out var flc) ? flc : null;
 
         _haulingRateService.AddRoute(PickupName.Trim(), DropoffName.Trim(),
             minimumRate, perM3Rate, fullLoadRate, fullLoadCapacity);

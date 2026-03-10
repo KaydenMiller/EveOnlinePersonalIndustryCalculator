@@ -16,6 +16,29 @@ public class UniverseClient : EsiClientBase
     }
 
     /// <summary>
+    /// Get information about a type. Public endpoint — no auth required.
+    /// Cached for 24 hours (type data rarely changes).
+    /// </summary>
+    public async Task<EsiTypeInfo> GetTypeInfoAsync(int typeId)
+    {
+        var cacheKey = $"universe-type-{typeId}-info";
+
+        return await GetOrCreateCachedAsync(cacheKey, async (token) =>
+        {
+            return await Client
+                .Request()
+                .AppendPathSegment("universe")
+                .AppendPathSegment("types")
+                .AppendPathSegment(typeId)
+                .GetJsonAsync<EsiTypeInfo>(cancellationToken: token);
+        }, new HybridCacheEntryOptions
+        {
+            LocalCacheExpiration = TimeSpan.FromHours(24),
+            Expiration = TimeSpan.FromHours(24)
+        });
+    }
+
+    /// <summary>
     /// Get information about a structure.
     ///
     /// This route is cached for 1 hour (structure names rarely change).

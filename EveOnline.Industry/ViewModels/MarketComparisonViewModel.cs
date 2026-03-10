@@ -107,6 +107,8 @@ public partial class MarketComparisonViewModel : ViewModelBase
         new("Dst Sell", "DestBestSell"),
         new("Dst Buy", "DestBestBuy"),
         new("Dst Vol", "DestSellVolume"),
+        new("Net Margin", "NetMargin"),
+        new("Net Margin %", "NetMarginPercent"),
     ];
 
     public MarketFilterPanelViewModel FilterPanel { get; }

@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:controls="clr-namespace:EveOnline.Industry.Controls"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="EveOnline.Industry.Views.SettingsView"
              x:DataType="vm:SettingsViewModel">
@@ -14,6 +15,30 @@
             <TextBlock Text="Settings"
                        FontSize="24"
                        FontWeight="SemiBold"/>
+
+            <!-- Display Section -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="DISPLAY"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="Configure how numbers are formatted and colored in data grids."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <CheckBox Content="Use accounting format for negatives: (1,234.56) instead of -1,234.56"
+                          IsChecked="{Binding UseAccountingNegatives}"/>
+
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Positive / Negative Colors" FontSize="11" Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding ColorPaletteOptions}"
+                              SelectedItem="{Binding SelectedColorPalette}"
+                              MinWidth="250"/>
+                </StackPanel>
+            </StackPanel>
 
             <!-- Theme Section -->
             <StackPanel Spacing="12">
@@ -144,10 +169,11 @@
                 <!-- Manual Add Structure Form -->
                 <StackPanel Spacing="8">
                     <Grid ColumnDefinitions="*,*,Auto" RowDefinitions="Auto,Auto">
-                        <TextBox Grid.Column="0" Grid.Row="0"
-                                 Watermark="Structure ID"
-                                 Text="{Binding NewStructureId}"
-                                 Margin="0,0,8,0"/>
+                        <controls:NumericTextBox Grid.Column="0" Grid.Row="0"
+                                                 Watermark="Structure ID"
+                                                 Text="{Binding NewStructureId}"
+                                                 AllowDecimal="False"
+                                                 Margin="0,0,8,0"/>
                         <TextBox Grid.Column="1" Grid.Row="0"
                                  Watermark="Structure Name"
                                  Text="{Binding NewStructureName}"
@@ -161,10 +187,11 @@
                     <StackPanel Orientation="Horizontal" Spacing="12">
                         <CheckBox Content="NPC Station"
                                   IsChecked="{Binding IsNpcStation}"/>
-                        <TextBox Watermark="Region ID"
-                                 Text="{Binding NewRegionId}"
-                                 IsVisible="{Binding IsNpcStation}"
-                                 MinWidth="150"/>
+                        <controls:NumericTextBox Watermark="Region ID"
+                                                Text="{Binding NewRegionId}"
+                                                IsVisible="{Binding IsNpcStation}"
+                                                AllowDecimal="False"
+                                                MinWidth="150"/>
                     </StackPanel>
 
                     <!-- Validation Message -->

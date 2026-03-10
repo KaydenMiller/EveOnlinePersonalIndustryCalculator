@@ -55,6 +55,52 @@ public sealed class MarketSyncService
     }
 
     /// <summary>
+    /// Resolves any market_items stored with "Unknown (typeId)" names by querying ESI.
+    /// Safe to call on every startup — no-ops quickly if nothing is unknown.
+    /// </summary>
+    public async Task ResolveUnknownTypesAsync()
+    {
+        var unknownTypeIds = await Task.Run(() => _repository.GetUnknownTypeIdsAsync());
+
+        if (unknownTypeIds.Count == 0) return;
+
+        _logger.LogInformation("Resolving {Count} unknown type(s) via ESI", unknownTypeIds.Count);
+
+        // Preload SDE market groups for category path resolution
+        var marketGroups = await _sdeDb.InvMarketGroups
+            .AsNoTracking()
+            .ToDictionaryAsync(g => g.MarketGroupId);
+        var pathCache = new Dictionary<int, string[]>();
+
+        foreach (var typeId in unknownTypeIds)
+        {
+            try
+            {
+                var esiType = await _esi.Universe.GetTypeInfoAsync(typeId);
+
+                string categoryPath;
+                if (esiType.MarketGroupId.HasValue)
+                {
+                    var segments = GetPathSegments(esiType.MarketGroupId.Value, marketGroups, pathCache);
+                    categoryPath = string.Join("|", segments);
+                }
+                else
+                {
+                    categoryPath = "Unknown";
+                }
+
+                await Task.Run(() => _repository.UpdateTypeInfoAsync(typeId, esiType.Name, categoryPath, esiType.Volume));
+
+                _logger.LogInformation("Resolved type {TypeId} → {Name}", typeId, esiType.Name);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to resolve type {TypeId} from ESI", typeId);
+            }
+        }
+    }
+
+    /// <summary>
     /// Syncs all market data for all known structures.
     /// Fetches every page via cached ESI methods, builds aggregates, and persists to DB.
     /// </summary>
@@ -146,6 +192,31 @@ public sealed class MarketSyncService
                     .Where(t => typeIds.Contains(t.TypeId))
                     .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId, t.Volume })
                     .ToDictionaryAsync(t => t.TypeId, cancellationToken);
+
+                // Resolve any types missing from SDE via ESI
+                var missingTypeIds = typeIds.Where(id => !typeInfos.ContainsKey(id)).ToList();
+                if (missingTypeIds.Count > 0)
+                {
+                    _logger.LogInformation("{Count} type(s) not found in SDE, resolving via ESI", missingTypeIds.Count);
+                    foreach (var missingId in missingTypeIds)
+                    {
+                        try
+                        {
+                            var esiType = await _esi.Universe.GetTypeInfoAsync(missingId);
+                            typeInfos[missingId] = new
+                            {
+                                TypeId = esiType.TypeId,
+                                TypeName = esiType.Name,
+                                MarketGroupId = esiType.MarketGroupId,
+                                Volume = esiType.Volume
+                            };
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Failed to resolve type {TypeId} from ESI", missingId);
+                        }
+                    }
+                }
 
                 // Build domain aggregate
                 var market = new StructureMarket(structure.StructureId, structure.Name);

@@ -3,10 +3,12 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
@@ -17,6 +19,7 @@ public partial class SettingsViewModel : ViewModelBase
 {
     private readonly StructureSettingsService _structureSettings;
     private readonly ThemeService _themeService;
+    private readonly UserPreferencesService _preferencesService;
     private readonly EsiClient? _esi;
     private readonly CharacterId? _characterId;
     private readonly SdeUpdateService? _sdeUpdateService;
@@ -75,6 +78,16 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool _showSdeProgress;
 
+    // Display preferences
+    [ObservableProperty]
+    private bool _useAccountingNegatives;
+
+    [ObservableProperty]
+    private string _selectedColorPalette = "None";
+
+    public static IReadOnlyList<string> ColorPaletteOptions { get; } =
+        ["None", "Green / Red", "Blue / Orange (colorblind-safe)", "Teal / Magenta (colorblind-safe)"];
+
     public ObservableCollection<StructureSearchResult> SearchResults { get; } = new();
 
     public bool CanSearch => _esi is not null && _characterId is not null;
@@ -83,17 +96,20 @@ public partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
     public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, SdeUpdateService? sdeUpdateService = null)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null)
     {
         _structureSettings = structureSettings;
         _themeService = themeService;
+        _preferencesService = preferencesService;
         _sdeUpdateService = sdeUpdateService;
         _selectedTheme = themeService.SelectedTheme;
         _defaultStructure = structureSettings.DefaultStructure;
+        _useAccountingNegatives = preferencesService.Preferences.UseAccountingNegatives;
+        _selectedColorPalette = preferencesService.Preferences.NegativeColorPalette;
     }
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null)
-        : this(structureSettings, themeService, sdeUpdateService)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null)
+        : this(structureSettings, themeService, preferencesService, sdeUpdateService)
     {
         _esi = esi;
         _characterId = characterId;
@@ -107,6 +123,43 @@ public partial class SettingsViewModel : ViewModelBase
     partial void OnDefaultStructureChanged(KnownStructure? value)
     {
         _structureSettings.SetDefaultStructure(value);
+    }
+
+    partial void OnUseAccountingNegativesChanged(bool value)
+    {
+        IskConverter.UseAccountingNegatives = value;
+        _preferencesService.Preferences.UseAccountingNegatives = value;
+        _preferencesService.Save();
+    }
+
+    partial void OnSelectedColorPaletteChanged(string value)
+    {
+        ApplyColorPalette(value);
+        _preferencesService.Preferences.NegativeColorPalette = value;
+        _preferencesService.Save();
+    }
+
+    public static void ApplyColorPalette(string palette)
+    {
+        switch (palette)
+        {
+            case "Green / Red":
+                IskBrushConverter.PositiveBrush = SolidColorBrush.Parse("#4CAF50");
+                IskBrushConverter.NegativeBrush = SolidColorBrush.Parse("#EF5350");
+                break;
+            case "Blue / Orange (colorblind-safe)":
+                IskBrushConverter.PositiveBrush = SolidColorBrush.Parse("#4DA6FF");
+                IskBrushConverter.NegativeBrush = SolidColorBrush.Parse("#FF8C42");
+                break;
+            case "Teal / Magenta (colorblind-safe)":
+                IskBrushConverter.PositiveBrush = SolidColorBrush.Parse("#26C6DA");
+                IskBrushConverter.NegativeBrush = SolidColorBrush.Parse("#EC407A");
+                break;
+            default:
+                IskBrushConverter.PositiveBrush = null;
+                IskBrushConverter.NegativeBrush = null;
+                break;
+        }
     }
 
     [RelayCommand]
@@ -126,7 +179,7 @@ public partial class SettingsViewModel : ViewModelBase
             return;
         }
 
-        if (!StructureId.TryParse(NewStructureId, null, out var structureId))
+        if (!StructureId.TryParse(NewStructureId.Replace(",", ""), null, out var structureId))
         {
             ValidationMessage = "Invalid Structure ID. Must be a positive number.";
             return;
@@ -140,7 +193,7 @@ public partial class SettingsViewModel : ViewModelBase
                 return;
             }
 
-            if (!RegionId.TryParse(NewRegionId, null, out var regionId))
+            if (!RegionId.TryParse(NewRegionId.Replace(",", ""), null, out var regionId))
             {
                 ValidationMessage = "Invalid Region ID. Must be between 10000000 and 19999999.";
                 return;

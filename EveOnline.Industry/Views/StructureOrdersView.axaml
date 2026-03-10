@@ -13,6 +13,7 @@
 
     <UserControl.Resources>
         <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+        <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
 
     <Grid RowDefinitions="Auto,Auto,*,Auto">
@@ -148,11 +149,11 @@
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                               Margin="0,0,0,8">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, StringFormat={}{0:#\,##0.00}}" Width="140"
+                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
                                                 IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
-                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
+                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                                 IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
-                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
+                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                                 IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
                                                 IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>
@@ -182,11 +183,11 @@
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, StringFormat={}{0:#\,##0.00}}" Width="140"
+                            <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
                                                 IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
-                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, StringFormat={}{0:#\,##0}}" Width="80"
+                            <DataGridTextColumn Header="Remain" Binding="{Binding VolumeRemaining, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                                 IsVisible="{Binding Data.ShowRemainColumn, Source={StaticResource Proxy}}"/>
-                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, StringFormat={}{0:#\,##0}}" Width="80"
+                            <DataGridTextColumn Header="Total" Binding="{Binding VolumeTotal, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                                 IsVisible="{Binding Data.ShowTotalColumn, Source={StaticResource Proxy}}"/>
                             <DataGridTextColumn Header="Range" Binding="{Binding Range}" Width="80"
                                                 IsVisible="{Binding Data.ShowRangeColumn, Source={StaticResource Proxy}}"/>

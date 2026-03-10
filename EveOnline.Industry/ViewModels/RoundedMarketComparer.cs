@@ -74,6 +74,8 @@ public class RoundedMarketComparer : IComparer<MarketComparisonRow>
             "DestBestSell" => row.DestBestSell,
             "DestBestBuy" => row.DestBestBuy,
             "DestSellVolume" => row.DestSellVolume,
+            "NetMargin" => row.NetMargin,
+            "NetMarginPercent" => row.NetMarginPercent,
             _ => null
         };
 
