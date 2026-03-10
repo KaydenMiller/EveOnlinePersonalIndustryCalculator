@@ -91,6 +91,9 @@ public class UserPreferences
 
     // Search history (Phase 3E)
     public List<string> RecentSearches { get; set; } = [];
+
+    // Persisted DataGrid column widths (outer key = grid key, inner key = column header)
+    public Dictionary<string, Dictionary<string, double>> ColumnWidths { get; set; } = new();
 }
 
 public class ComparisonHistoryEntry

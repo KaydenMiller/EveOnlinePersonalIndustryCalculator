@@ -121,6 +121,7 @@
                           BorderThickness="1"
                           BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                           helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
+                          helpers:DataGridColumnWidthBehavior.GridKey="HaulingRoutesGrid"
                           MinHeight="150"
                           MaxHeight="400">
                     <DataGrid.Columns>

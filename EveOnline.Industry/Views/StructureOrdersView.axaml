@@ -225,6 +225,7 @@
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                               helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
+                              helpers:DataGridColumnWidthBehavior.GridKey="SellOrdersGrid"
                               Margin="0,0,0,8">
                         <DataGrid.Styles>
                             <Style Selector="DataGridRow">
@@ -288,7 +289,8 @@
                               GridLinesVisibility="Horizontal"
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                              helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+                              helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
+                              helpers:DataGridColumnWidthBehavior.GridKey="BuyOrdersGrid">
                         <DataGrid.Styles>
                             <Style Selector="DataGridRow">
                                 <Setter Property="ContextMenu">

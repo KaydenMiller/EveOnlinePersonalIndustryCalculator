@@ -53,7 +53,8 @@
                   GridLinesVisibility="Horizontal"
                   BorderThickness="1"
                   BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
-                  helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+                  helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
+                  helpers:DataGridColumnWidthBehavior.GridKey="MyOrdersGrid">
             <DataGrid.Styles>
                 <Style Selector="DataGridRow">
                     <Setter Property="ContextMenu">

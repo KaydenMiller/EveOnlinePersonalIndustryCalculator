@@ -164,6 +164,7 @@ public partial class App : Application
         var userPrefs = provider.GetRequiredService<UserPreferencesService>();
         IskConverter.UseAccountingNegatives = userPrefs.Preferences.UseAccountingNegatives;
         SettingsViewModel.ApplyColorPalette(userPrefs.Preferences.NegativeColorPalette);
+        DataGridColumnWidthBehavior.PreferencesService = userPrefs;
 
         var vm = provider.GetRequiredService<MainViewModel>();
         var clipboardService = provider.GetRequiredService<ClipboardService>();
