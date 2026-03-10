@@ -89,7 +89,7 @@ public sealed class MarketSyncService
                     categoryPath = "Unknown";
                 }
 
-                await Task.Run(() => _repository.UpdateTypeInfoAsync(typeId, esiType.Name, categoryPath, esiType.Volume));
+                await Task.Run(() => _repository.UpdateTypeInfoAsync(typeId, esiType.Name, categoryPath, esiType.PackagedVolume ?? esiType.Volume));
 
                 _logger.LogInformation("Resolved type {TypeId} → {Name}", typeId, esiType.Name);
             }
@@ -187,11 +187,27 @@ public sealed class MarketSyncService
                     .Distinct()
                     .ToList();
 
-                var typeInfos = await _sdeDb.InvTypes
+                var rawTypes = await _sdeDb.InvTypes
                     .AsNoTracking()
                     .Where(t => typeIds.Contains(t.TypeId))
                     .Select(t => new { t.TypeId, t.TypeName, t.MarketGroupId, t.Volume })
                     .ToDictionaryAsync(t => t.TypeId, cancellationToken);
+
+                // Packaged volumes override unpackaged for ships etc.
+                var packagedVolumes = await _sdeDb.InvVolumes
+                    .AsNoTracking()
+                    .Where(v => typeIds.Contains(v.TypeId))
+                    .ToDictionaryAsync(v => v.TypeId, v => (double)v.Volume, cancellationToken);
+
+                var typeInfos = rawTypes.ToDictionary(
+                    kvp => kvp.Key,
+                    kvp => new
+                    {
+                        kvp.Value.TypeId,
+                        kvp.Value.TypeName,
+                        kvp.Value.MarketGroupId,
+                        Volume = packagedVolumes.TryGetValue(kvp.Key, out var pv) ? (double?)pv : kvp.Value.Volume
+                    });
 
                 // Resolve any types missing from SDE via ESI
                 var missingTypeIds = typeIds.Where(id => !typeInfos.ContainsKey(id)).ToList();
@@ -206,9 +222,9 @@ public sealed class MarketSyncService
                             typeInfos[missingId] = new
                             {
                                 TypeId = esiType.TypeId,
-                                TypeName = esiType.Name,
+                                TypeName = (string?)esiType.Name,
                                 MarketGroupId = esiType.MarketGroupId,
-                                Volume = esiType.Volume
+                                Volume = esiType.PackagedVolume ?? esiType.Volume
                             };
                         }
                         catch (Exception ex)

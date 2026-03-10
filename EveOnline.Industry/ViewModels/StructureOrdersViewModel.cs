@@ -7,18 +7,22 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Esi.Client;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
 
-public partial class StructureOrdersViewModel : ViewModelBase
+public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
 {
     private readonly StructureSettingsService _structureSettings;
     private readonly UserPreferencesService? _preferencesService;
     private readonly MarketSyncService? _syncService;
     private readonly StructureMarketRepository? _repository;
+    private readonly EsiClient? _esi;
+    private readonly ClipboardService? _clipboardService;
+    private readonly WatchlistService? _watchlistService;
 
     // Full flat list for tree building and search/filter
     private List<MarketItemSummaryRow> _itemSummaries = new();
@@ -66,6 +70,41 @@ public partial class StructureOrdersViewModel : ViewModelBase
     [ObservableProperty]
     private string? _statusText;
 
+    // Data freshness (Phase 2C)
+    [ObservableProperty]
+    private string? _dataFreshnessText;
+
+    [ObservableProperty]
+    private string _dataFreshnessColor = "Gray";
+
+    // Item summary panel (Phase 2E)
+    [ObservableProperty]
+    private string? _selectedItemIconUrl;
+
+    [ObservableProperty]
+    private string? _selectedItemName;
+
+    [ObservableProperty]
+    private string? _selectedItemCategory;
+
+    [ObservableProperty]
+    private string? _spreadText;
+
+    [ObservableProperty]
+    private string? _sellVolumeText;
+
+    [ObservableProperty]
+    private string? _buyVolumeText;
+
+    [ObservableProperty]
+    private string? _bestSellText;
+
+    [ObservableProperty]
+    private string? _bestBuyText;
+
+    [ObservableProperty]
+    private string? _volumeM3Text;
+
     // Order detail column visibility
     [ObservableProperty] private bool _showPriceColumn = true;
     [ObservableProperty] private bool _showRemainColumn = true;
@@ -73,6 +112,9 @@ public partial class StructureOrdersViewModel : ViewModelBase
     [ObservableProperty] private bool _showRangeColumn = true;
     [ObservableProperty] private bool _showIssuedColumn = true;
     [ObservableProperty] private bool _showDaysColumn = true;
+
+    // Search history (Phase 3E)
+    public ObservableCollection<string> RecentSearches { get; } = new();
 
     public MarketFilterPanelViewModel FilterPanel { get; }
 
@@ -84,16 +126,26 @@ public partial class StructureOrdersViewModel : ViewModelBase
 
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
 
+    // IStatusProvider
+    public string StatusBarText => StatusText ?? "";
+    public event Action? StatusBarTextChanged;
+
     public StructureOrdersViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
         StructureMarketRepository repository,
-        MarketSyncService? syncService = null)
+        MarketSyncService? _syncService = null,
+        EsiClient? esi = null,
+        ClipboardService? clipboardService = null,
+        WatchlistService? watchlistService = null)
     {
         _structureSettings = structureSettings;
         _preferencesService = preferencesService;
         _repository = repository;
-        _syncService = syncService;
+        this._syncService = _syncService;
+        _esi = esi;
+        _clipboardService = clipboardService;
+        _watchlistService = watchlistService;
 
         var prefs = preferencesService.Preferences;
         _showPriceColumn = prefs.ShowPriceColumn;
@@ -102,6 +154,10 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _showRangeColumn = prefs.ShowRangeColumn;
         _showIssuedColumn = prefs.ShowIssuedColumn;
         _showDaysColumn = prefs.ShowDaysColumn;
+
+        // Load search history
+        foreach (var term in prefs.RecentSearches)
+            RecentSearches.Add(term);
 
         // Build filter fields
         _minSellPrice = new FilterField("Min", "e.g. 1000");
@@ -140,9 +196,9 @@ public partial class StructureOrdersViewModel : ViewModelBase
         _hideNoSell.IsChecked = filters.HideNoSellOrders;
         _hideNoBuy.IsChecked = filters.HideNoBuyOrders;
 
-        if (syncService is not null)
+        if (_syncService is not null)
         {
-            syncService.SyncCompleted += OnSyncCompleted;
+            _syncService.SyncCompleted += OnSyncCompleted;
         }
 
         // Auto-select the default structure (triggers OnSelectedStructureChanged → LoadItems)
@@ -216,6 +272,29 @@ public partial class StructureOrdersViewModel : ViewModelBase
         catch (TaskCanceledException) { }
     }
 
+    [RelayCommand]
+    private async Task ExecuteSearch()
+    {
+        _searchCts?.Cancel();
+        SaveSearchTerm(SearchText);
+        await RebuildTreeAsync();
+        UpdateFilteredStatus();
+    }
+
+    private void SaveSearchTerm(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term) || _preferencesService is null) return;
+
+        var trimmed = term.Trim();
+        RecentSearches.Remove(trimmed);
+        RecentSearches.Insert(0, trimmed);
+        while (RecentSearches.Count > 20)
+            RecentSearches.RemoveAt(RecentSearches.Count - 1);
+
+        _preferencesService.Preferences.RecentSearches = RecentSearches.ToList();
+        _preferencesService.Save();
+    }
+
     partial void OnSelectedStructureChanged(KnownStructure? value)
     {
         if (value is not null)
@@ -229,14 +308,56 @@ public partial class StructureOrdersViewModel : ViewModelBase
         if (value?.Item is not null)
         {
             SelectedItem = value.Item;
+            UpdateItemSummary(value.Item);
             LoadOrdersForTypeCommand.Execute(null);
         }
         else if (value is null)
         {
             SelectedItem = null;
+            ClearItemSummary();
             SellOrders.Clear();
             BuyOrders.Clear();
         }
+    }
+
+    private void UpdateItemSummary(MarketItemSummaryRow item)
+    {
+        SelectedItemIconUrl = $"https://images.evetech.net/types/{item.TypeId}/icon?size=64";
+        SelectedItemName = item.TypeName;
+        SelectedItemCategory = item.Category;
+        BestSellText = item.BestSellPrice?.ToString("N2") ?? "—";
+        BestBuyText = item.BestBuyPrice?.ToString("N2") ?? "—";
+        SellVolumeText = item.TotalSellVolume.ToString("N0");
+        BuyVolumeText = item.TotalBuyVolume.ToString("N0");
+        VolumeM3Text = item.Volume?.ToString("N2") ?? "—";
+
+        if (item.BestSellPrice is > 0 && item.BestBuyPrice.HasValue)
+        {
+            var spread = (item.BestSellPrice.Value - item.BestBuyPrice.Value) / item.BestSellPrice.Value * 100.0;
+            SpreadText = $"{spread:N1}%";
+        }
+        else
+        {
+            SpreadText = "—";
+        }
+    }
+
+    private void ClearItemSummary()
+    {
+        SelectedItemIconUrl = null;
+        SelectedItemName = null;
+        SelectedItemCategory = null;
+        BestSellText = null;
+        BestBuyText = null;
+        SellVolumeText = null;
+        BuyVolumeText = null;
+        SpreadText = null;
+        VolumeM3Text = null;
+    }
+
+    partial void OnStatusTextChanged(string? value)
+    {
+        StatusBarTextChanged?.Invoke();
     }
 
     private void SaveFilterSettings()
@@ -273,12 +394,12 @@ public partial class StructureOrdersViewModel : ViewModelBase
             BuyOrders.Clear();
             SelectedItem = null;
             SelectedNode = null;
+            ClearItemSummary();
 
             // Capture structure ID before going to background thread
             var structureId = SelectedStructure.StructureId;
 
             // Run the SQL query and DTO→Row mapping on the thread pool.
-            // SQLite async is synchronous under the hood and would block the UI thread.
             var rows = await Task.Run(async () =>
             {
                 var hasData = await _repository.HasData(structureId);
@@ -302,6 +423,7 @@ public partial class StructureOrdersViewModel : ViewModelBase
 
             await RebuildTreeAsync();
             UpdateFilteredStatus();
+            await UpdateDataFreshness();
         }
         catch (Exception ex)
         {
@@ -310,6 +432,44 @@ public partial class StructureOrdersViewModel : ViewModelBase
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    private async Task UpdateDataFreshness()
+    {
+        if (_repository is null || SelectedStructure is null) return;
+
+        try
+        {
+            var syncTime = await Task.Run(() => _repository.GetLatestSyncTimeAsync());
+            if (syncTime.HasValue)
+            {
+                var elapsed = DateTimeOffset.UtcNow - syncTime.Value;
+                if (elapsed.TotalMinutes < 5)
+                {
+                    DataFreshnessText = "Data from just now";
+                    DataFreshnessColor = "Gray";
+                }
+                else if (elapsed.TotalMinutes < 60)
+                {
+                    DataFreshnessText = $"Data from {(int)elapsed.TotalMinutes} min ago";
+                    DataFreshnessColor = "Gray";
+                }
+                else if (elapsed.TotalHours < 4)
+                {
+                    DataFreshnessText = $"Data from {(int)elapsed.TotalHours}h ago";
+                    DataFreshnessColor = "Orange";
+                }
+                else
+                {
+                    DataFreshnessText = $"Data from {(int)elapsed.TotalHours}h ago";
+                    DataFreshnessColor = "Red";
+                }
+            }
+        }
+        catch
+        {
+            // Non-critical
         }
     }
 
@@ -324,17 +484,24 @@ public partial class StructureOrdersViewModel : ViewModelBase
         var minBuyVol = _minBuyVolume.AsLong();
         var maxBuyVol = _maxBuyVolume.AsLong();
 
+        // Excluded items
+        var excluded = _preferencesService?.Preferences.ExcludedTypeIds;
+
         var hasAnyFilter = minSell.HasValue || maxSell.HasValue
             || minBuy.HasValue || maxBuy.HasValue
             || minSellVol.HasValue || maxSellVol.HasValue
             || minBuyVol.HasValue || maxBuyVol.HasValue
-            || _hideNoSell.IsChecked || _hideNoBuy.IsChecked;
+            || _hideNoSell.IsChecked || _hideNoBuy.IsChecked
+            || (excluded is not null && excluded.Count > 0);
 
         if (!hasAnyFilter)
             return items;
 
         return items.Where(item =>
         {
+            if (excluded is not null && excluded.Contains(item.TypeId))
+                return false;
+
             if (_hideNoSell.IsChecked && item.SellOrderCount == 0)
                 return false;
             if (_hideNoBuy.IsChecked && item.BuyOrderCount == 0)
@@ -474,5 +641,84 @@ public partial class StructureOrdersViewModel : ViewModelBase
         {
             IsLoadingOrders = false;
         }
+    }
+
+    // Context menu commands
+
+    [RelayCommand]
+    private async Task CopyPrice(OrderDetailRow? row)
+    {
+        if (row is null || _clipboardService is null) return;
+        await _clipboardService.CopyCellAsync(row.Price.ToString("N2"));
+    }
+
+    [RelayCommand]
+    private async Task CopyOrderRow(OrderDetailRow? row)
+    {
+        if (row is null || _clipboardService is null) return;
+        await _clipboardService.CopyRowAsync(KeyBindingHelper.FormatOrderRow(row));
+    }
+
+    [RelayCommand]
+    private async Task CopyAllSellOrders()
+    {
+        if (_clipboardService is null) return;
+        await _clipboardService.CopyGridAsync(SellOrders.Select(KeyBindingHelper.FormatOrderRow));
+    }
+
+    [RelayCommand]
+    private async Task CopyAllBuyOrders()
+    {
+        if (_clipboardService is null) return;
+        await _clipboardService.CopyGridAsync(BuyOrders.Select(KeyBindingHelper.FormatOrderRow));
+    }
+
+    [RelayCommand]
+    private async Task OpenMarketInGame()
+    {
+        if (SelectedItem is null || _esi is null) return;
+        await _esi.Ui.OpenMarketDetailsAsync((int)SelectedItem.TypeId);
+    }
+
+    [RelayCommand]
+    private async Task ShowInfoInGame()
+    {
+        if (SelectedItem is null || _esi is null) return;
+        await _esi.Ui.OpenInfoWindowAsync((int)SelectedItem.TypeId);
+    }
+
+    [RelayCommand]
+    private void ExcludeItem()
+    {
+        if (SelectedItem is null || _preferencesService is null) return;
+
+        var typeId = SelectedItem.TypeId;
+        if (!_preferencesService.Preferences.ExcludedTypeIds.Contains(typeId))
+        {
+            _preferencesService.Preferences.ExcludedTypeIds.Add(typeId);
+            _preferencesService.Save();
+            _ = RebuildTreeAsync();
+            UpdateFilteredStatus();
+        }
+    }
+
+    [RelayCommand]
+    private void AddToWatchlist()
+    {
+        if (SelectedItem is null || _watchlistService is null) return;
+        _watchlistService.Add(SelectedItem.TypeId, SelectedItem.TypeName);
+    }
+
+    [RelayCommand]
+    private void RemoveFromWatchlist()
+    {
+        if (SelectedItem is null || _watchlistService is null) return;
+        _watchlistService.Remove(SelectedItem.TypeId);
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = null;
     }
 }

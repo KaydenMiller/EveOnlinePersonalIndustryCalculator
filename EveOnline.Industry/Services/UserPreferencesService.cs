@@ -66,6 +66,49 @@ public class UserPreferences
     public bool ShowCompTransportCostColumn { get; set; } = true;
     public bool ShowCompNetMarginColumn { get; set; } = true;
     public bool ShowCompNetMarginPctColumn { get; set; } = true;
+    public bool ShowCompSourceMdsColumn { get; set; }
+    public bool ShowCompDestMdsColumn { get; set; }
+
+    // MDS daily consumption
+    public int? MdsDailyConsumption { get; set; }
+
+    // Remember last comparison pair (Phase 2F)
+    public long? LastCompareSourceId { get; set; }
+    public long? LastCompareDestId { get; set; }
+
+    // Column presets (Phase 3A)
+    public string? ActiveColumnPreset { get; set; }
+
+    // Comparison history (Phase 3B)
+    public List<ComparisonHistoryEntry> ComparisonHistory { get; set; } = [];
+
+    // Watchlist (Phase 3C)
+    public List<WatchedItem> WatchedItems { get; set; } = [];
+
+    // Trading fees (Phase 3D)
+    public double DefaultBrokerFeePercent { get; set; } = 2.5;
+    public double DefaultSalesTaxPercent { get; set; } = 3.6;
+
+    // Search history (Phase 3E)
+    public List<string> RecentSearches { get; set; } = [];
+}
+
+public class ComparisonHistoryEntry
+{
+    public long SourceId { get; set; }
+    public string SourceName { get; set; } = "";
+    public long DestId { get; set; }
+    public string DestName { get; set; } = "";
+    public string Timestamp { get; set; } = "";
+    public int ResultCount { get; set; }
+    public string? TopMarginItem { get; set; }
+}
+
+public class WatchedItem
+{
+    public long TypeId { get; set; }
+    public string TypeName { get; set; } = "";
+    public string AddedAt { get; set; } = "";
 }
 
 public class SavedStructure

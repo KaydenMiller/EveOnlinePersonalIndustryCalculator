@@ -106,6 +106,74 @@
                            Opacity="0.7"/>
             </StackPanel>
 
+            <!-- Trading Fees Section (Phase 3D) -->
+            <StackPanel Spacing="12">
+                <TextBlock Text="TRADING FEES"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="Default broker fee and sales tax percentages used in the Profit Calculator."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Broker Fee (%)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding BrokerFeeText, Mode=TwoWay}"
+                                 Width="100"
+                                 Watermark="2.5"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Sales Tax (%)" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding SalesTaxText, Mode=TwoWay}"
+                                 Width="100"
+                                 Watermark="3.6"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Excluded Items Section (Phase 2D) -->
+            <StackPanel Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Text="EXCLUDED ITEMS"
+                               FontSize="11"
+                               FontWeight="Bold"
+                               Opacity="0.5"
+                               LetterSpacing="1"/>
+                    <TextBlock Text="{Binding ExcludedCount, StringFormat=({0})}"
+                               FontSize="11"
+                               Opacity="0.5"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <TextBlock Text="Items excluded from Structure Orders filters and Market Compare queries. Right-click any item in those views to exclude it."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <ListBox ItemsSource="{Binding ExcludedItems}"
+                         SelectedItem="{Binding SelectedExcludedItem}"
+                         MaxHeight="200"
+                         MinHeight="60">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ExcludedItemDisplay">
+                            <TextBlock Text="{Binding DisplayName}"/>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Remove Selected"
+                            Command="{Binding RemoveExcludedItemCommand}"
+                            IsEnabled="{Binding SelectedExcludedItem, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                    <Button Content="Clear All"
+                            Command="{Binding ClearExcludedItemsCommand}"/>
+                </StackPanel>
+            </StackPanel>
+
             <!-- Known Structures Section -->
             <StackPanel Spacing="12">
                 <TextBlock Text="KNOWN STRUCTURES"
@@ -250,6 +318,32 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </StackPanel>
+            </StackPanel>
+
+            <!-- Debug Tools (DEBUG builds only) -->
+            <StackPanel Spacing="12" IsVisible="{Binding IsDebugBuild}">
+                <TextBlock Text="DEBUG TOOLS"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="Development-only tools. Not visible in release builds."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Repair Volumes"
+                            Command="{Binding RepairVolumesCommand}"/>
+                    <TextBlock Text="Fix ship volumes to use packaged (transport) size"
+                               FontSize="11" Opacity="0.5" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <TextBlock Text="{Binding RepairStatusMessage}"
+                           IsVisible="{Binding RepairStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12"
+                           Foreground="Orange"/>
             </StackPanel>
 
         </StackPanel>

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media;
@@ -9,7 +11,10 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Helpers;
+using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
+using EveOnline.Industry.StaticData.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -23,6 +28,8 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly EsiClient? _esi;
     private readonly CharacterId? _characterId;
     private readonly SdeUpdateService? _sdeUpdateService;
+    private readonly EveOnlineDbContext? _sdeDb;
+    private readonly StructureMarketRepository? _marketRepository;
     private CancellationTokenSource? _sdeCts;
     private string? _pendingRemoteMd5;
 
@@ -85,31 +92,59 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _selectedColorPalette = "None";
 
+    // Trading fees (Phase 3D)
+    [ObservableProperty]
+    private string _brokerFeeText = "2.5";
+
+    [ObservableProperty]
+    private string _salesTaxText = "3.6";
+
+    // Repair volumes (DEBUG only)
+    [ObservableProperty]
+    private string? _repairStatusMessage;
+
+    // Excluded items (Phase 2D)
+    [ObservableProperty]
+    private ExcludedItemDisplay? _selectedExcludedItem;
+
     public static IReadOnlyList<string> ColorPaletteOptions { get; } =
         ["None", "Green / Red", "Blue / Orange (colorblind-safe)", "Teal / Magenta (colorblind-safe)"];
 
     public ObservableCollection<StructureSearchResult> SearchResults { get; } = new();
+    public ObservableCollection<ExcludedItemDisplay> ExcludedItems { get; } = new();
 
     public bool CanSearch => _esi is not null && _characterId is not null;
     public bool HasSdeService => _sdeUpdateService is not null;
+    public int ExcludedCount => ExcludedItems.Count;
+
+#if DEBUG
+    public bool IsDebugBuild => true;
+#else
+    public bool IsDebugBuild => false;
+#endif
 
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
     public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, StructureMarketRepository? marketRepository = null)
     {
         _structureSettings = structureSettings;
         _themeService = themeService;
         _preferencesService = preferencesService;
         _sdeUpdateService = sdeUpdateService;
+        _sdeDb = sdeDb;
+        _marketRepository = marketRepository;
         _selectedTheme = themeService.SelectedTheme;
         _defaultStructure = structureSettings.DefaultStructure;
         _useAccountingNegatives = preferencesService.Preferences.UseAccountingNegatives;
         _selectedColorPalette = preferencesService.Preferences.NegativeColorPalette;
+        _brokerFeeText = preferencesService.Preferences.DefaultBrokerFeePercent.ToString(CultureInfo.InvariantCulture);
+        _salesTaxText = preferencesService.Preferences.DefaultSalesTaxPercent.ToString(CultureInfo.InvariantCulture);
+        LoadExcludedItems();
     }
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null)
-        : this(structureSettings, themeService, preferencesService, sdeUpdateService)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, StructureMarketRepository? marketRepository = null)
+        : this(structureSettings, themeService, preferencesService, sdeUpdateService, sdeDb, marketRepository)
     {
         _esi = esi;
         _characterId = characterId;
@@ -369,4 +404,87 @@ public partial class SettingsViewModel : ViewModelBase
             ShowSdeProgress = false;
         }
     }
+
+    // Trading fees (Phase 3D)
+    partial void OnBrokerFeeTextChanged(string value)
+    {
+        if (double.TryParse(value, CultureInfo.InvariantCulture, out var pct))
+        {
+            _preferencesService.Preferences.DefaultBrokerFeePercent = pct;
+            _preferencesService.Save();
+        }
+    }
+
+    partial void OnSalesTaxTextChanged(string value)
+    {
+        if (double.TryParse(value, CultureInfo.InvariantCulture, out var pct))
+        {
+            _preferencesService.Preferences.DefaultSalesTaxPercent = pct;
+            _preferencesService.Save();
+        }
+    }
+
+    // Repair volumes (DEBUG only)
+    [RelayCommand]
+    private async Task RepairVolumes()
+    {
+        if (_sdeDb is null || _marketRepository is null) return;
+
+        try
+        {
+            RepairStatusMessage = "Repairing volumes...";
+
+            var packagedVolumes = await _sdeDb.InvVolumes
+                .AsNoTracking()
+                .ToDictionaryAsync(v => v.TypeId, v => (double)v.Volume);
+
+            var updated = 0;
+            foreach (var (typeId, packagedVol) in packagedVolumes)
+            {
+                await _marketRepository.UpdateVolumeAsync(typeId, packagedVol);
+                updated++;
+            }
+
+            RepairStatusMessage = $"Repaired {updated} type volumes (packaged).";
+        }
+        catch (Exception ex)
+        {
+            RepairStatusMessage = $"Repair failed: {ex.Message}";
+        }
+    }
+
+    // Excluded items management (Phase 2D)
+    private void LoadExcludedItems()
+    {
+        ExcludedItems.Clear();
+        foreach (var typeId in _preferencesService.Preferences.ExcludedTypeIds)
+        {
+            ExcludedItems.Add(new ExcludedItemDisplay(typeId, $"Type #{typeId}"));
+        }
+        OnPropertyChanged(nameof(ExcludedCount));
+    }
+
+    [RelayCommand]
+    private void RemoveExcludedItem()
+    {
+        if (SelectedExcludedItem is null) return;
+
+        _preferencesService.Preferences.ExcludedTypeIds.Remove(SelectedExcludedItem.TypeId);
+        ExcludedItems.Remove(SelectedExcludedItem);
+        SelectedExcludedItem = null;
+        _preferencesService.Save();
+        OnPropertyChanged(nameof(ExcludedCount));
+    }
+
+    [RelayCommand]
+    private void ClearExcludedItems()
+    {
+        _preferencesService.Preferences.ExcludedTypeIds.Clear();
+        ExcludedItems.Clear();
+        SelectedExcludedItem = null;
+        _preferencesService.Save();
+        OnPropertyChanged(nameof(ExcludedCount));
+    }
 }
+
+public record ExcludedItemDisplay(long TypeId, string DisplayName);

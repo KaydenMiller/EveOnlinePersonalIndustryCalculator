@@ -104,10 +104,11 @@
                            Opacity="0.5"
                            LetterSpacing="1"/>
 
-                <DataGrid x:CompileBindings="False"
+                <DataGrid x:Name="RoutesGrid"
+                          x:CompileBindings="False"
                           ItemsSource="{Binding Routes}"
                           SelectedItem="{Binding SelectedRoute}"
-                          IsReadOnly="True"
+                          IsReadOnly="False"
                           AutoGenerateColumns="False"
                           CanUserResizeColumns="True"
                           GridLinesVisibility="Horizontal"
@@ -116,13 +117,13 @@
                           MinHeight="150"
                           MaxHeight="400">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Pickup" Binding="{Binding PickupName}" Width="200"/>
-                        <DataGridTextColumn Header="Dropoff" Binding="{Binding DropoffName}" Width="200"/>
-                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"/>
-                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="90"/>
-                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"/>
-                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="110"/>
-                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="100"/>
+                        <DataGridTextColumn Header="Pickup" Binding="{Binding PickupName}" Width="200" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Dropoff" Binding="{Binding DropoffName}" Width="200" IsReadOnly="True"/>
+                        <DataGridTextColumn Header="Min Rate" Binding="{Binding MinimumRate}" Width="110"/>
+                        <DataGridTextColumn Header="Per m&#xB3;" Binding="{Binding PerM3Rate}" Width="90"/>
+                        <DataGridTextColumn Header="Full Load" Binding="{Binding FullLoadRate}" Width="110"/>
+                        <DataGridTextColumn Header="Capacity (m&#xB3;)" Binding="{Binding FullLoadCapacityM3}" Width="110"/>
+                        <DataGridTextColumn Header="Eff. Per m&#xB3;" Binding="{Binding EffectiveFullLoadPerM3, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="100" IsReadOnly="True"/>
                     </DataGrid.Columns>
                 </DataGrid>
 

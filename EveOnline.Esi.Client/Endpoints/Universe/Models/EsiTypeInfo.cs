@@ -19,6 +19,9 @@ public class EsiTypeInfo
     [JsonPropertyName("volume")]
     public double? Volume { get; set; }
 
+    [JsonPropertyName("packaged_volume")]
+    public double? PackagedVolume { get; set; }
+
     [JsonPropertyName("published")]
     public bool Published { get; set; }
 }

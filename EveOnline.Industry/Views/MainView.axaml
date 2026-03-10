@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
              mc:Ignorable="d" d:DesignWidth="1024" d:DesignHeight="600"
              x:Class="EveOnline.Industry.Views.MainView"
              x:DataType="vm:MainViewModel">
@@ -10,6 +11,17 @@
     <Design.DataContext>
         <vm:MainViewModel />
     </Design.DataContext>
+
+    <!-- Global KeyBindings -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Ctrl+1" Command="{Binding NavigateToIndexCommand}" CommandParameter="0"/>
+        <KeyBinding Gesture="Ctrl+2" Command="{Binding NavigateToIndexCommand}" CommandParameter="1"/>
+        <KeyBinding Gesture="Ctrl+3" Command="{Binding NavigateToIndexCommand}" CommandParameter="2"/>
+        <KeyBinding Gesture="Ctrl+4" Command="{Binding NavigateToIndexCommand}" CommandParameter="3"/>
+        <KeyBinding Gesture="Ctrl+5" Command="{Binding NavigateToIndexCommand}" CommandParameter="4"/>
+        <KeyBinding Gesture="Ctrl+6" Command="{Binding NavigateToIndexCommand}" CommandParameter="5"/>
+        <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding EsiSyncCommand}"/>
+    </UserControl.KeyBindings>
 
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -52,7 +64,7 @@
                     BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                     BorderThickness="0,0,1,0"
                     Padding="12,16">
-                <Grid RowDefinitions="Auto,Auto,*,Auto">
+                <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
                     <!-- Account Section -->
                     <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
@@ -104,8 +116,35 @@
                         </ListBox.Styles>
                     </ListBox>
 
+                    <!-- Watchlist Section (Phase 3C) -->
+                    <StackPanel Grid.Row="3" Spacing="4" Margin="0,12,0,12"
+                                IsVisible="{Binding WatchlistService.Items.Count}">
+                        <TextBlock Text="WATCHLIST"
+                                   FontSize="11"
+                                   FontWeight="Bold"
+                                   Opacity="0.5"
+                                   Margin="4,0,0,4"
+                                   LetterSpacing="1"/>
+                        <ItemsControl ItemsSource="{Binding WatchlistService.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="svc:WatchedItem">
+                                    <Button Content="{Binding TypeName}"
+                                            Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).NavigateToWatchlistItemCommand}"
+                                            CommandParameter="{Binding}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Left"
+                                            Padding="8,4"
+                                            Margin="0,1"
+                                            Classes="borderless"
+                                            FontSize="12"
+                                            Opacity="0.8"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <!-- Bottom Actions -->
-                    <StackPanel Grid.Row="3" Spacing="6">
+                    <StackPanel Grid.Row="4" Spacing="6">
                         <TextBlock Text="DATA"
                                    FontSize="11"
                                    FontWeight="Bold"
@@ -159,12 +198,26 @@
                 BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                 BorderThickness="0,1,0,0"
                 Padding="16,6">
-            <Grid ColumnDefinitions="*,Auto">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto">
                 <TextBlock Text="{Binding StatusMessage}"
                            FontSize="12"
                            Opacity="0.7"
                            VerticalAlignment="Center"/>
-                <ProgressBar Grid.Column="1"
+                <TextBlock Grid.Column="1"
+                           Text="{Binding ViewStatusText}"
+                           FontSize="12"
+                           Opacity="0.5"
+                           VerticalAlignment="Center"
+                           Margin="16,0"
+                           IsVisible="{Binding ViewStatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <TextBlock Grid.Column="2"
+                           Text="{Binding SyncCooldownText}"
+                           FontSize="12"
+                           Opacity="0.5"
+                           VerticalAlignment="Center"
+                           Margin="16,0,0,0"
+                           IsVisible="{Binding SyncCooldownText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <ProgressBar Grid.Column="3"
                              Minimum="0"
                              Maximum="100"
                              Value="{Binding SyncProgress}"

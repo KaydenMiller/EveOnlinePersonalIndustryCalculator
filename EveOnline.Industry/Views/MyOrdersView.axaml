@@ -9,8 +9,14 @@
              x:DataType="vm:MyOrdersViewModel">
 
     <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
         <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
+
+    <!-- Per-view KeyBindings -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding LoadOrdersCommand}"/>
+    </UserControl.KeyBindings>
 
     <Grid RowDefinitions="Auto,*,Auto">
 
@@ -41,6 +47,25 @@
                   GridLinesVisibility="Horizontal"
                   BorderThickness="1"
                   BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+            <DataGrid.Styles>
+                <Style Selector="DataGridRow">
+                    <Setter Property="ContextMenu">
+                        <Setter.Value>
+                            <ContextMenu>
+                                <MenuItem Header="Copy Row"
+                                          Command="{Binding Data.CopyRowCommand, Source={StaticResource Proxy}}"
+                                          CommandParameter="{Binding}"/>
+                                <MenuItem Header="Copy All Orders"
+                                          Command="{Binding Data.CopyAllOrdersCommand, Source={StaticResource Proxy}}"/>
+                                <Separator/>
+                                <MenuItem Header="Open Market in Game"
+                                          Command="{Binding Data.OpenMarketInGameCommand, Source={StaticResource Proxy}}"
+                                          CommandParameter="{Binding}"/>
+                            </ContextMenu>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </DataGrid.Styles>
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
                 <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>

@@ -85,4 +85,10 @@ public partial class HaulingRatesViewModel : ViewModelBase
             SelectedRoute = null;
         }
     }
+
+    [RelayCommand]
+    private void SaveRoutes()
+    {
+        _haulingRateService.Save();
+    }
 }

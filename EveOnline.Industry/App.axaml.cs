@@ -85,6 +85,9 @@ public partial class App : Application
         // Browser launcher
         services.AddSingleton<IBrowserLauncher, ProcessBrowserLauncher>();
 
+        services.AddSingleton<ClipboardService>();
+        services.AddSingleton<WatchlistService>(sp =>
+            new WatchlistService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<UserPreferencesService>();
         services.AddSingleton<AuthenticationService>();
         services.AddSingleton<StructureSettingsService>(sp =>
@@ -163,14 +166,22 @@ public partial class App : Application
         SettingsViewModel.ApplyColorPalette(userPrefs.Preferences.NegativeColorPalette);
 
         var vm = provider.GetRequiredService<MainViewModel>();
+        var clipboardService = provider.GetRequiredService<ClipboardService>();
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // Avoid duplicate validations from both Avalonia and the CommunityToolkit.
             // More info: https://docs.avaloniaui.net/docs/guides/development-guides/data-validation#manage-validationplugins
             DisableAvaloniaDataAnnotationValidation();
-            desktop.MainWindow = new MainWindow
+            var mainWindow = new MainWindow
             {
                 DataContext = vm
+            };
+            desktop.MainWindow = mainWindow;
+
+            // Initialize clipboard service once window is available
+            mainWindow.Opened += (_, _) =>
+            {
+                clipboardService.InitializeFromTopLevel(mainWindow);
             };
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)

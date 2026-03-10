@@ -17,252 +17,441 @@
         <helpers:IskBrushConverter x:Key="IskClr"/>
     </UserControl.Resources>
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+    <!-- Per-view KeyBindings -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}"/>
+        <KeyBinding Gesture="Enter" Command="{Binding CompareCommand}"/>
+    </UserControl.KeyBindings>
 
-        <!-- Row 0 — Header: structure selectors + actions -->
-        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Text="Market Compare"
-                           FontSize="24"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
+    <Grid ColumnDefinitions="*,Auto">
 
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <StackPanel Spacing="2">
-                    <TextBlock Text="Source" FontSize="11" Opacity="0.6"/>
-                    <ComboBox ItemsSource="{Binding Structures}"
-                              SelectedItem="{Binding SourceStructure}"
-                              MinWidth="280"
-                              VerticalAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="svc:KnownStructure">
-                                <TextBlock Text="{Binding Name}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
+        <!-- Main content -->
+        <Grid Grid.Column="0" RowDefinitions="Auto,Auto,Auto,*,Auto">
 
-                <Button Content="Swap"
-                        Command="{Binding SwapStructuresCommand}"
-                        VerticalAlignment="Bottom"
-                        Margin="0,0,0,0"/>
-
-                <StackPanel Spacing="2">
-                    <TextBlock Text="Destination" FontSize="11" Opacity="0.6"/>
-                    <ComboBox ItemsSource="{Binding Structures}"
-                              SelectedItem="{Binding DestStructure}"
-                              MinWidth="280"
-                              VerticalAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="svc:KnownStructure">
-                                <TextBlock Text="{Binding Name}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-
-                <Button Content="Compare"
-                        Command="{Binding CompareCommand}"
-                        IsEnabled="{Binding !IsLoading}"
-                        VerticalAlignment="Bottom"/>
-
-                <StackPanel Spacing="2">
-                    <TextBlock Text="Hauling Route" FontSize="11" Opacity="0.6"/>
-                    <ComboBox ItemsSource="{Binding HaulingRoutes}"
-                              SelectedItem="{Binding SelectedHaulingRoute}"
-                              PlaceholderText="None"
-                              MinWidth="250"
-                              VerticalAlignment="Center">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="svc:HaulingRoute">
-                                <TextBlock Text="{Binding DisplayName}"/>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-
-                <Button Content="Columns" VerticalAlignment="Bottom">
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedLeft">
-                            <StackPanel Spacing="4" MinWidth="160">
-                                <CheckBox Content="Icon" IsChecked="{Binding ShowIconColumn}"/>
-                                <CheckBox Content="Category" IsChecked="{Binding ShowCategoryColumn}"/>
-                                <CheckBox Content="Item" IsChecked="{Binding ShowItemColumn}"/>
-                                <CheckBox Content="Source Sell" IsChecked="{Binding ShowSourceSellColumn}"/>
-                                <CheckBox Content="Source Buy" IsChecked="{Binding ShowSourceBuyColumn}"/>
-                                <CheckBox Content="Source Volume" IsChecked="{Binding ShowSourceVolumeColumn}"/>
-                                <CheckBox Content="Dest Sell" IsChecked="{Binding ShowDestSellColumn}"/>
-                                <CheckBox Content="Dest Buy" IsChecked="{Binding ShowDestBuyColumn}"/>
-                                <CheckBox Content="Dest Volume" IsChecked="{Binding ShowDestVolumeColumn}"/>
-                                <CheckBox Content="Volume (m³)" IsChecked="{Binding ShowVolumeM3Column}"/>
-                                <CheckBox Content="Margin" IsChecked="{Binding ShowMarginColumn}"/>
-                                <CheckBox Content="Margin %" IsChecked="{Binding ShowMarginPctColumn}"/>
-                                <CheckBox Content="Rounded" IsChecked="{Binding ShowRoundedColumn}"/>
-                                <CheckBox Content="Transport Cost" IsChecked="{Binding ShowTransportCostColumn}"/>
-                                <CheckBox Content="Net Margin" IsChecked="{Binding ShowNetMarginColumn}"/>
-                                <CheckBox Content="Net Margin %" IsChecked="{Binding ShowNetMarginPctColumn}"/>
-                            </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-
-                <ProgressBar IsIndeterminate="True"
-                             IsVisible="{Binding IsLoading}"
-                             Width="120"
-                             VerticalAlignment="Bottom"
-                             Margin="0,0,0,4"/>
-            </StackPanel>
-        </StackPanel>
-
-        <!-- Row 1 — Search -->
-        <TextBox Grid.Row="1"
-                 Watermark="Search by name or category..."
-                 Text="{Binding SearchText, Mode=TwoWay}"
-                 MaxWidth="400"
-                 HorizontalAlignment="Left"
-                 Margin="0,0,0,8"/>
-
-        <!-- Row 2 — Filters & Sort (collapsible) -->
-        <Expander Grid.Row="2" Header="Filters &amp; Sort" IsExpanded="False" Margin="0,0,0,8">
-            <StackPanel Spacing="8" Margin="8">
-                <views:MarketFilterPanelView DataContext="{Binding FilterPanel}"/>
-
-                <!-- Sort (page-specific) -->
-                <Separator Margin="0,4"/>
-                <TextBlock Text="Sort" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+            <!-- Row 0 — Header: structure selectors + actions -->
+            <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
                 <StackPanel Orientation="Horizontal" Spacing="12">
+                    <TextBlock Text="Market Compare"
+                               FontSize="24"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"/>
+                    <!-- Comparison History (Phase 3B) -->
+                    <Button Content="History" VerticalAlignment="Center"
+                            IsVisible="{Binding ComparisonHistory.Count}">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <ItemsControl ItemsSource="{Binding ComparisonHistory}" MaxWidth="400">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="svc:ComparisonHistoryEntry">
+                                            <Button HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="8,4"
+                                                    Command="{Binding ((vm:MarketComparisonViewModel)DataContext).LoadHistoryEntryCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock>
+                                                    <Run Text="{Binding SourceName}"/>
+                                                    <Run Text=" -> "/>
+                                                    <Run Text="{Binding DestName}"/>
+                                                    <Run Text=" (" /><Run Text="{Binding ResultCount}"/><Run Text=" items)"/>
+                                                </TextBlock>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="Sort By" FontSize="11" Opacity="0.6"/>
-                        <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
-                                  SelectedItem="{Binding PrimarySortColumn}"
-                                  MinWidth="140"/>
+                        <TextBlock Text="Source" FontSize="11" Opacity="0.6"/>
+                        <ComboBox ItemsSource="{Binding Structures}"
+                                  SelectedItem="{Binding SourceStructure}"
+                                  MinWidth="280"
+                                  VerticalAlignment="Center">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:KnownStructure">
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
+
+                    <Button Content="Swap"
+                            Command="{Binding SwapStructuresCommand}"
+                            VerticalAlignment="Bottom"
+                            Margin="0,0,0,0"/>
+
                     <StackPanel Spacing="2">
-                        <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
-                        <CheckBox Content="Descending" IsChecked="{Binding PrimaryDescending}"
-                                  VerticalAlignment="Center"/>
+                        <TextBlock Text="Destination" FontSize="11" Opacity="0.6"/>
+                        <ComboBox ItemsSource="{Binding Structures}"
+                                  SelectedItem="{Binding DestStructure}"
+                                  MinWidth="280"
+                                  VerticalAlignment="Center">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:KnownStructure">
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="Rounding" FontSize="11" Opacity="0.6"/>
-                        <TextBox Text="{Binding PrimaryRoundingText, Mode=TwoWay}"
-                                 Watermark="e.g. 5"
-                                 Width="80"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="Then By" FontSize="11" Opacity="0.6"/>
-                        <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
-                                  SelectedItem="{Binding SecondarySortColumn}"
-                                  MinWidth="140"/>
-                    </StackPanel>
-                    <StackPanel Spacing="2">
-                        <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
-                        <CheckBox Content="Descending" IsChecked="{Binding SecondaryDescending}"
-                                  VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <Button Content="Apply Sort"
-                            Command="{Binding ApplySortCommand}"
+
+                    <Button Content="Compare"
+                            Command="{Binding CompareCommand}"
+                            IsEnabled="{Binding !IsLoading}"
                             VerticalAlignment="Bottom"/>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Hauling Route" FontSize="11" Opacity="0.6"/>
+                        <ComboBox ItemsSource="{Binding HaulingRoutes}"
+                                  SelectedItem="{Binding SelectedHaulingRoute}"
+                                  PlaceholderText="None"
+                                  MinWidth="250"
+                                  VerticalAlignment="Center">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:HaulingRoute">
+                                    <TextBlock Text="{Binding DisplayName}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="MDS Units/Day" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding MdsDailyConsumptionText, Mode=TwoWay}"
+                                 Watermark="e.g. 50"
+                                 Width="90"
+                                 VerticalAlignment="Center"/>
+                    </StackPanel>
+
+                    <Button Content="Columns" VerticalAlignment="Bottom">
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Spacing="4" MinWidth="160">
+                                    <!-- Column Presets (Phase 3A) -->
+                                    <TextBlock Text="Presets" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,0,8">
+                                        <Button Content="Trader" Command="{Binding ApplyColumnPresetCommand}" CommandParameter="Trader" Padding="6,2" FontSize="11"/>
+                                        <Button Content="Hauler" Command="{Binding ApplyColumnPresetCommand}" CommandParameter="Hauler" Padding="6,2" FontSize="11"/>
+                                        <Button Content="Full" Command="{Binding ApplyColumnPresetCommand}" CommandParameter="Full" Padding="6,2" FontSize="11"/>
+                                        <Button Content="Minimal" Command="{Binding ApplyColumnPresetCommand}" CommandParameter="Minimal" Padding="6,2" FontSize="11"/>
+                                    </StackPanel>
+                                    <Separator Margin="0,0,0,4"/>
+                                    <CheckBox Content="Icon" IsChecked="{Binding ShowIconColumn}"/>
+                                    <CheckBox Content="Category" IsChecked="{Binding ShowCategoryColumn}"/>
+                                    <CheckBox Content="Item" IsChecked="{Binding ShowItemColumn}"/>
+                                    <CheckBox Content="Source Sell" IsChecked="{Binding ShowSourceSellColumn}"/>
+                                    <CheckBox Content="Source Buy" IsChecked="{Binding ShowSourceBuyColumn}"/>
+                                    <CheckBox Content="Source Volume" IsChecked="{Binding ShowSourceVolumeColumn}"/>
+                                    <CheckBox Content="Dest Sell" IsChecked="{Binding ShowDestSellColumn}"/>
+                                    <CheckBox Content="Dest Buy" IsChecked="{Binding ShowDestBuyColumn}"/>
+                                    <CheckBox Content="Dest Volume" IsChecked="{Binding ShowDestVolumeColumn}"/>
+                                    <CheckBox Content="Volume (m&#xB3;)" IsChecked="{Binding ShowVolumeM3Column}"/>
+                                    <CheckBox Content="Margin" IsChecked="{Binding ShowMarginColumn}"/>
+                                    <CheckBox Content="Margin %" IsChecked="{Binding ShowMarginPctColumn}"/>
+                                    <CheckBox Content="Rounded" IsChecked="{Binding ShowRoundedColumn}"/>
+                                    <CheckBox Content="Transport Cost" IsChecked="{Binding ShowTransportCostColumn}"/>
+                                    <CheckBox Content="Net Margin" IsChecked="{Binding ShowNetMarginColumn}"/>
+                                    <CheckBox Content="Net Margin %" IsChecked="{Binding ShowNetMarginPctColumn}"/>
+                                    <CheckBox Content="Source MDS" IsChecked="{Binding ShowSourceMdsColumn}"/>
+                                    <CheckBox Content="Dest MDS" IsChecked="{Binding ShowDestMdsColumn}"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding IsLoading}"
+                                 Width="120"
+                                 VerticalAlignment="Bottom"
+                                 Margin="0,0,0,4"/>
                 </StackPanel>
             </StackPanel>
-        </Expander>
 
-        <!-- Row 3 — DataGrid -->
-        <DataGrid Grid.Row="3"
-                  x:Name="ComparisonGrid"
-                  x:CompileBindings="False"
-                  ItemsSource="{Binding ResultsView}"
-                  IsReadOnly="True"
-                  AutoGenerateColumns="False"
-                  CanUserResizeColumns="True"
-                  CanUserSortColumns="True"
-                  GridLinesVisibility="Horizontal"
-                  BorderThickness="1"
-                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
-            <DataGrid.Columns>
-                <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False"
-                                        IsVisible="{Binding Data.ShowIconColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <Image Width="32" Height="32"
-                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="200"
-                                   IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="200"
-                                   IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Src Sell" Binding="{Binding SourceBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                   IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Src Buy" Binding="{Binding SourceBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                   IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Src Vol" Binding="{Binding SourceSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                   IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Dst Sell" Binding="{Binding DestBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                   IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Dst Buy" Binding="{Binding DestBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                   IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Dst Vol" Binding="{Binding DestSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
-                                   IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="m³" Binding="{Binding Volume, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="80"
-                                   IsVisible="{Binding Data.ShowVolumeM3Column, Source={StaticResource Proxy}}"/>
-                <!-- Margin columns with color -->
-                <DataGridTemplateColumn Header="Margin (ISK)" Width="130" SortMemberPath="Margin"
-                                        IsVisible="{Binding Data.ShowMarginColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Margin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
-                                       Foreground="{Binding Margin, Converter={StaticResource IskClr}}"
-                                       VerticalAlignment="Center" Margin="4,0"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Margin %" Width="90" SortMemberPath="MarginPercent"
-                                        IsVisible="{Binding Data.ShowMarginPctColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding MarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
-                                       Foreground="{Binding MarginPercent, Converter={StaticResource IskClr}}"
-                                       VerticalAlignment="Center" Margin="4,0"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Rounded" Binding="{Binding RoundedSortValue, Converter={StaticResource IskFmt}, ConverterParameter=pct}" Width="90"
-                                   IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTextColumn Header="Transport" Binding="{Binding TransportCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"
-                                   IsVisible="{Binding Data.ShowTransportCostColumn, Source={StaticResource Proxy}}"/>
-                <DataGridTemplateColumn Header="Net Margin" Width="120" SortMemberPath="NetMargin"
-                                        IsVisible="{Binding Data.ShowNetMarginColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding NetMargin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
-                                       Foreground="{Binding NetMargin, Converter={StaticResource IskClr}}"
-                                       VerticalAlignment="Center" Margin="4,0"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="Net %" Width="80" SortMemberPath="NetMarginPercent"
-                                        IsVisible="{Binding Data.ShowNetMarginPctColumn, Source={StaticResource Proxy}}">
-                    <DataGridTemplateColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding NetMarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
-                                       Foreground="{Binding NetMarginPercent, Converter={StaticResource IskClr}}"
-                                       VerticalAlignment="Center" Margin="4,0"/>
-                        </DataTemplate>
-                    </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-            </DataGrid.Columns>
-        </DataGrid>
+            <!-- Row 1 — Search -->
+            <AutoCompleteBox Grid.Row="1"
+                             x:Name="CompareSearchBox"
+                             Watermark="Search by name or category..."
+                             Text="{Binding SearchText, Mode=TwoWay}"
+                             ItemsSource="{Binding RecentSearches}"
+                             FilterMode="ContainsOrdinal"
+                             MaxWidth="400"
+                             HorizontalAlignment="Left"
+                             Margin="0,0,0,8"/>
 
-        <!-- Row 4 — Status bar -->
-        <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
-            <TextBlock Text="{Binding StatusText}"
-                       IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Opacity="0.7"/>
-            <TextBlock Text="{Binding ErrorMessage}"
-                       IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                       Foreground="Red"/>
-        </StackPanel>
+            <!-- Row 2 — Filters & Sort (collapsible) -->
+            <Expander Grid.Row="2" Header="Filters &amp; Sort" IsExpanded="False" Margin="0,0,0,8">
+                <StackPanel Spacing="8" Margin="8">
+                    <views:MarketFilterPanelView DataContext="{Binding FilterPanel}"/>
+
+                    <!-- Sort (page-specific) -->
+                    <Separator Margin="0,4"/>
+                    <TextBlock Text="Sort" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,4"/>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Sort By" FontSize="11" Opacity="0.6"/>
+                            <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
+                                      SelectedItem="{Binding PrimarySortColumn}"
+                                      MinWidth="140"/>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
+                            <CheckBox Content="Descending" IsChecked="{Binding PrimaryDescending}"
+                                      VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Rounding" FontSize="11" Opacity="0.6"/>
+                            <TextBox Text="{Binding PrimaryRoundingText, Mode=TwoWay}"
+                                     Watermark="e.g. 5"
+                                     Width="80"/>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Then By" FontSize="11" Opacity="0.6"/>
+                            <ComboBox ItemsSource="{x:Static vm:MarketComparisonViewModel.SortableColumns}"
+                                      SelectedItem="{Binding SecondarySortColumn}"
+                                      MinWidth="140"/>
+                        </StackPanel>
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Direction" FontSize="11" Opacity="0.6"/>
+                            <CheckBox Content="Descending" IsChecked="{Binding SecondaryDescending}"
+                                      VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button Content="Apply Sort"
+                                Command="{Binding ApplySortCommand}"
+                                VerticalAlignment="Bottom"/>
+                    </StackPanel>
+                </StackPanel>
+            </Expander>
+
+            <!-- Row 3 — DataGrid -->
+            <DataGrid Grid.Row="3"
+                      x:Name="ComparisonGrid"
+                      x:CompileBindings="False"
+                      ItemsSource="{Binding ResultsView}"
+                      SelectedItem="{Binding SelectedRow}"
+                      IsReadOnly="True"
+                      AutoGenerateColumns="False"
+                      CanUserResizeColumns="True"
+                      CanUserSortColumns="True"
+                      GridLinesVisibility="Horizontal"
+                      BorderThickness="1"
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                <DataGrid.Styles>
+                    <Style Selector="DataGridRow">
+                        <Setter Property="ContextMenu">
+                            <Setter.Value>
+                                <ContextMenu>
+                                    <MenuItem Header="Copy Row"
+                                              Command="{Binding Data.CopyRowCommand, Source={StaticResource Proxy}}"
+                                              CommandParameter="{Binding}"/>
+                                    <MenuItem Header="Copy All Results (TSV)"
+                                              Command="{Binding Data.CopyAllResultsCommand, Source={StaticResource Proxy}}"/>
+                                    <Separator/>
+                                    <MenuItem Header="Open Market in Game"
+                                              Command="{Binding Data.OpenMarketInGameCommand, Source={StaticResource Proxy}}"
+                                              CommandParameter="{Binding}"/>
+                                    <Separator/>
+                                    <MenuItem Header="Exclude Item"
+                                              Command="{Binding Data.ExcludeItemCommand, Source={StaticResource Proxy}}"
+                                              CommandParameter="{Binding}"/>
+                                    <MenuItem Header="Add to Watchlist"
+                                              Command="{Binding Data.AddToWatchlistCommand, Source={StaticResource Proxy}}"
+                                              CommandParameter="{Binding}"/>
+                                </ContextMenu>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </DataGrid.Styles>
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False"
+                                            IsVisible="{Binding Data.ShowIconColumn, Source={StaticResource Proxy}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Image Width="32" Height="32"
+                                       asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="200"
+                                       IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="200"
+                                       IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Src Sell" Binding="{Binding SourceBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Src Buy" Binding="{Binding SourceBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Src Vol" Binding="{Binding SourceSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
+                                       IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Dst Sell" Binding="{Binding DestBestSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Dst Buy" Binding="{Binding DestBestBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Dst Vol" Binding="{Binding DestSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
+                                       IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="m&#xB3;" Binding="{Binding Volume, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="80"
+                                       IsVisible="{Binding Data.ShowVolumeM3Column, Source={StaticResource Proxy}}"/>
+                    <!-- Margin columns with color -->
+                    <DataGridTemplateColumn Header="Margin (ISK)" Width="130" SortMemberPath="Margin"
+                                            IsVisible="{Binding Data.ShowMarginColumn, Source={StaticResource Proxy}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Margin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                           Foreground="{Binding Margin, Converter={StaticResource IskClr}}"
+                                           VerticalAlignment="Center" Margin="4,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Margin %" Width="90" SortMemberPath="MarginPercent"
+                                            IsVisible="{Binding Data.ShowMarginPctColumn, Source={StaticResource Proxy}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding MarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
+                                           Foreground="{Binding MarginPercent, Converter={StaticResource IskClr}}"
+                                           VerticalAlignment="Center" Margin="4,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Rounded" Binding="{Binding RoundedSortValue, Converter={StaticResource IskFmt}, ConverterParameter=pct}" Width="90"
+                                       IsVisible="{Binding Data.ShowRoundedColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Transport" Binding="{Binding TransportCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="110"
+                                       IsVisible="{Binding Data.ShowTransportCostColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTemplateColumn Header="Net Margin" Width="120" SortMemberPath="NetMargin"
+                                            IsVisible="{Binding Data.ShowNetMarginColumn, Source={StaticResource Proxy}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding NetMargin, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                           Foreground="{Binding NetMargin, Converter={StaticResource IskClr}}"
+                                           VerticalAlignment="Center" Margin="4,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Net %" Width="80" SortMemberPath="NetMarginPercent"
+                                            IsVisible="{Binding Data.ShowNetMarginPctColumn, Source={StaticResource Proxy}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding NetMarginPercent, Converter={StaticResource IskFmt}, ConverterParameter=pct}"
+                                           Foreground="{Binding NetMarginPercent, Converter={StaticResource IskClr}}"
+                                           VerticalAlignment="Center" Margin="4,0"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Src MDS" Binding="{Binding SourceMds, StringFormat='{}{0:N1}'}" Width="80"
+                                       IsVisible="{Binding Data.ShowSourceMdsColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Header="Dst MDS" Binding="{Binding DestMds, StringFormat='{}{0:N1}'}" Width="80"
+                                       IsVisible="{Binding Data.ShowDestMdsColumn, Source={StaticResource Proxy}}"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Row 4 — Status bar -->
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
+                <TextBlock Text="{Binding StatusText}"
+                           IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Opacity="0.7"/>
+                <TextBlock Text="{Binding ErrorMessage}"
+                           IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="Red"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Profit Calculator Drawer (Phase 3D) -->
+        <Border Grid.Column="1"
+                Width="280"
+                IsVisible="{Binding ShowProfitDrawer}"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                BorderThickness="1,0,0,0"
+                Padding="12">
+            <ScrollViewer>
+                <StackPanel Spacing="8">
+                    <TextBlock Text="Profit Calculator"
+                               FontWeight="Bold" FontSize="14"/>
+                    <TextBlock Text="{Binding ProfitItemName}"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <Separator Margin="0,4"/>
+
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Units to trade" FontSize="11" Opacity="0.6"/>
+                        <TextBox Text="{Binding ProfitUnitsText, Mode=TwoWay}"
+                                 Watermark="e.g. 100"/>
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding SourceVolumeWarningText}"
+                               FontSize="11" Foreground="Orange" TextWrapping="Wrap"
+                               IsVisible="{Binding SourceVolumeWarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Margin="0,2,0,0"/>
+                    <TextBlock Text="{Binding DestVolumeWarningText}"
+                               FontSize="11" Foreground="Orange" TextWrapping="Wrap"
+                               IsVisible="{Binding DestVolumeWarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Margin="0,2,0,0"/>
+
+                    <Separator Margin="0,4"/>
+
+                    <!-- Cost breakdown -->
+                    <TextBlock Text="COSTS" FontSize="10" Opacity="0.4" LetterSpacing="1" Margin="0,2,0,2"/>
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Buy Cost" FontSize="12" Opacity="0.7"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TotalBuyCostText}" FontSize="12" HorizontalAlignment="Right"/>
+
+                        <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="Transport" FontSize="12" Opacity="0.7"/>
+                            <TextBlock Text="{Binding TransportRateLabel, StringFormat='({0})'}"
+                                       FontSize="10" Opacity="0.4" VerticalAlignment="Center"
+                                       IsVisible="{Binding TransportRateLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TransportCostText}" FontSize="12" HorizontalAlignment="Right"/>
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Broker Fee" FontSize="12" Opacity="0.7"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding BrokerFeeText}" FontSize="12" HorizontalAlignment="Right"/>
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Sales Tax" FontSize="12" Opacity="0.7"/>
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SalesTaxText}" FontSize="12" HorizontalAlignment="Right"/>
+
+                        <Separator Grid.Row="4" Grid.ColumnSpan="2" Margin="0,4"/>
+
+                        <TextBlock Grid.Row="5" Grid.Column="0" Text="Total Cost" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding TotalCostText}" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right"/>
+                    </Grid>
+
+                    <Separator Margin="0,4"/>
+
+                    <!-- Gross Revenue -->
+                    <TextBlock Text="REVENUE" FontSize="10" Opacity="0.4" LetterSpacing="1" Margin="0,2,0,2"/>
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Gross Revenue" FontWeight="SemiBold" FontSize="13"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding GrossRevenueText}" FontWeight="SemiBold" FontSize="13" HorizontalAlignment="Right"/>
+                    </Grid>
+
+                    <Separator Margin="0,4"/>
+
+                    <!-- Net Profit -->
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Net Profit" FontWeight="Bold" FontSize="14"/>
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding NetProfitText}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Right"/>
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Cargo" FontSize="12" Opacity="0.7" Margin="0,4,0,0"/>
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding CargoSpaceText}" FontSize="12" HorizontalAlignment="Right" Margin="0,4,0,0"/>
+                    </Grid>
+
+                    <TextBlock Text="{Binding CargoWarningText}"
+                               FontSize="11"
+                               Foreground="Orange"
+                               TextWrapping="Wrap"
+                               IsVisible="{Binding CargoWarningText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               Margin="0,2,0,0"/>
+
+                    <TextBlock Text="{Binding IskPerM3Text}"
+                               FontSize="11" Opacity="0.6"
+                               Margin="0,4,0,0"/>
+
+                    <Button Content="Copy Summary"
+                            Command="{Binding CopyProfitSummaryCommand}"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Margin="0,8,0,0"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>

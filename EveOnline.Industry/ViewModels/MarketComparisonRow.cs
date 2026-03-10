@@ -33,6 +33,10 @@ public class MarketComparisonRow
     public double? TransportCost { get; set; }
     public double? NetMargin { get; set; }
     public double? NetMarginPercent { get; set; }
+
+    // Set by ViewModel when daily consumption is configured
+    public double? SourceMds { get; set; }
+    public double? DestMds { get; set; }
     public double? SellPriceDelta { get; }
     public double? SourceSpread { get; }
     public double? DestSpread { get; }

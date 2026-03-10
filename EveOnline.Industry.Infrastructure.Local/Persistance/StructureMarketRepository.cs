@@ -385,6 +385,19 @@ public class StructureMarketRepository
     }
 
     /// <summary>
+    /// Updates only the Volume for all market_items matching the given TypeId.
+    /// </summary>
+    public async Task UpdateVolumeAsync(int typeId, double volume)
+    {
+        var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "UPDATE market_items SET Volume = @volume WHERE TypeId = @typeId";
+        cmd.Parameters.AddWithValue("@volume", volume);
+        cmd.Parameters.AddWithValue("@typeId", typeId);
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
     /// Updates TypeName, category_path, and Volume for all market_items matching the given TypeId.
     /// </summary>
     public async Task UpdateTypeInfoAsync(int typeId, string typeName, string categoryPath, double? volume)

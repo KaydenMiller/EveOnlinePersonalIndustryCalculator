@@ -5,11 +5,13 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Esi.Client;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
@@ -21,13 +23,16 @@ public record SortColumnOption(string DisplayName, string? PropertyName)
     public override string ToString() => DisplayName;
 }
 
-public partial class MarketComparisonViewModel : ViewModelBase
+public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 {
     private readonly StructureSettingsService _structureSettings;
     private readonly UserPreferencesService _preferencesService;
     private readonly StructureMarketRepository _repository;
     private readonly MarketSyncService? _syncService;
     private readonly HaulingRateService? _haulingRateService;
+    private readonly EsiClient? _esi;
+    private readonly ClipboardService? _clipboardService;
+    private readonly WatchlistService? _watchlistService;
 
     private CancellationTokenSource? _searchCts;
 
@@ -67,6 +72,16 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty]
     private string? _searchText;
 
+    [ObservableProperty]
+    private MarketComparisonRow? _selectedRow;
+
+    // Data freshness (Phase 2C)
+    [ObservableProperty]
+    private string? _sourceFreshnessText;
+
+    [ObservableProperty]
+    private string? _destFreshnessText;
+
     // Column visibility
     [ObservableProperty] private bool _showIconColumn = true;
     [ObservableProperty] private bool _showCategoryColumn = true;
@@ -84,6 +99,11 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty] private bool _showTransportCostColumn = true;
     [ObservableProperty] private bool _showNetMarginColumn = true;
     [ObservableProperty] private bool _showNetMarginPctColumn = true;
+    [ObservableProperty] private bool _showSourceMdsColumn;
+    [ObservableProperty] private bool _showDestMdsColumn;
+
+    // MDS daily consumption
+    [ObservableProperty] private string? _mdsDailyConsumptionText;
 
     // Hauling route
     [ObservableProperty] private HaulingRoute? _selectedHaulingRoute;
@@ -94,6 +114,34 @@ public partial class MarketComparisonViewModel : ViewModelBase
     [ObservableProperty] private string? _primaryRoundingText;
     [ObservableProperty] private SortColumnOption _secondarySortColumn;
     [ObservableProperty] private bool _secondaryDescending;
+
+    // Column presets (Phase 3A)
+    [ObservableProperty] private string? _activePresetName;
+
+    // Profit calculator (Phase 3D)
+    [ObservableProperty] private bool _showProfitDrawer;
+    [ObservableProperty] private string? _profitItemName;
+    [ObservableProperty] private string _profitUnitsText = "";
+    [ObservableProperty] private string? _totalBuyCostText;
+    [ObservableProperty] private string? _transportCostText;
+    [ObservableProperty] private string? _transportRateLabel;
+    [ObservableProperty] private string? _brokerFeeText;
+    [ObservableProperty] private string? _salesTaxText;
+    [ObservableProperty] private string? _totalCostText;
+    [ObservableProperty] private string? _grossRevenueText;
+    [ObservableProperty] private string? _netProfitText;
+    [ObservableProperty] private string? _iskPerM3Text;
+    [ObservableProperty] private string? _cargoSpaceText;
+    [ObservableProperty] private string? _cargoWarningText;
+    [ObservableProperty] private string? _sourceVolumeWarningText;
+    [ObservableProperty] private string? _destVolumeWarningText;
+    [ObservableProperty] private bool _isNetProfitPositive;
+
+    // Search history (Phase 3E)
+    public ObservableCollection<string> RecentSearches { get; } = new();
+
+    // Comparison history (Phase 3B)
+    public ObservableCollection<ComparisonHistoryEntry> ComparisonHistory { get; } = new();
 
     public static List<SortColumnOption> SortableColumns { get; } =
     [
@@ -109,6 +157,8 @@ public partial class MarketComparisonViewModel : ViewModelBase
         new("Dst Vol", "DestSellVolume"),
         new("Net Margin", "NetMargin"),
         new("Net Margin %", "NetMarginPercent"),
+        new("Src MDS", "SourceMds"),
+        new("Dst MDS", "DestMds"),
     ];
 
     public MarketFilterPanelViewModel FilterPanel { get; }
@@ -119,18 +169,37 @@ public partial class MarketComparisonViewModel : ViewModelBase
 
     public ObservableCollection<HaulingRoute> HaulingRoutes => _haulingRateService?.Routes ?? new();
 
+    // IStatusProvider
+    public string StatusBarText => StatusText ?? "";
+    public event Action? StatusBarTextChanged;
+
+    // Column preset definitions
+    public static readonly Dictionary<string, HashSet<string>> ColumnPresets = new()
+    {
+        ["Trader"] = ["Icon", "Item", "SourceSell", "DestSell", "Margin", "MarginPct", "DestVolume"],
+        ["Hauler"] = ["Icon", "Item", "SourceSell", "DestSell", "VolumeM3", "TransportCost", "NetMargin", "NetMarginPct"],
+        ["Full"] = ["Icon", "Category", "Item", "SourceSell", "SourceBuy", "SourceVolume", "DestSell", "DestBuy", "DestVolume", "VolumeM3", "Margin", "MarginPct", "TransportCost", "NetMargin", "NetMarginPct"],
+        ["Minimal"] = ["Item", "SourceSell", "DestSell", "MarginPct"],
+    };
+
     public MarketComparisonViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
         StructureMarketRepository repository,
         HaulingRateService? haulingRateService = null,
-        MarketSyncService? syncService = null)
+        MarketSyncService? syncService = null,
+        EsiClient? esi = null,
+        ClipboardService? clipboardService = null,
+        WatchlistService? watchlistService = null)
     {
         _structureSettings = structureSettings;
         _preferencesService = preferencesService;
         _repository = repository;
         _syncService = syncService;
         _haulingRateService = haulingRateService;
+        _esi = esi;
+        _clipboardService = clipboardService;
+        _watchlistService = watchlistService;
 
         // Build filter fields
         _minSellPrice = new FilterField("Min", "e.g. 1000");
@@ -203,6 +272,11 @@ public partial class MarketComparisonViewModel : ViewModelBase
         _showTransportCostColumn = prefs.ShowCompTransportCostColumn;
         _showNetMarginColumn = prefs.ShowCompNetMarginColumn;
         _showNetMarginPctColumn = prefs.ShowCompNetMarginPctColumn;
+        _showSourceMdsColumn = prefs.ShowCompSourceMdsColumn;
+        _showDestMdsColumn = prefs.ShowCompDestMdsColumn;
+
+        // Restore MDS daily consumption
+        _mdsDailyConsumptionText = prefs.MdsDailyConsumption?.ToString();
 
         // Restore selected hauling route
         if (prefs.SelectedHaulingRouteId is not null && _haulingRateService is not null)
@@ -211,15 +285,50 @@ public partial class MarketComparisonViewModel : ViewModelBase
                 .FirstOrDefault(r => r.Id == prefs.SelectedHaulingRouteId);
         }
 
-        // Auto-select first two structures
-        if (Structures.Count >= 2)
+        // Load active column preset
+        _activePresetName = prefs.ActiveColumnPreset;
+
+        // Load search history
+        foreach (var term in prefs.RecentSearches)
+            RecentSearches.Add(term);
+
+        // Load comparison history
+        foreach (var entry in prefs.ComparisonHistory)
+            ComparisonHistory.Add(entry);
+
+        // Restore last comparison pair (Phase 2F)
+        var restored = false;
+        if (prefs.LastCompareSourceId.HasValue)
         {
-            _sourceStructure = Structures[0];
-            _destStructure = Structures[1];
+            var src = Structures.FirstOrDefault(s => s.StructureId.Value == prefs.LastCompareSourceId.Value);
+            if (src is not null)
+            {
+                _sourceStructure = src;
+                restored = true;
+            }
         }
-        else if (Structures.Count == 1)
+        if (prefs.LastCompareDestId.HasValue)
         {
-            _sourceStructure = Structures[0];
+            var dst = Structures.FirstOrDefault(s => s.StructureId.Value == prefs.LastCompareDestId.Value);
+            if (dst is not null)
+            {
+                _destStructure = dst;
+                restored = true;
+            }
+        }
+
+        // Fallback to auto-select if no saved pair
+        if (!restored)
+        {
+            if (Structures.Count >= 2)
+            {
+                _sourceStructure = Structures[0];
+                _destStructure = Structures[1];
+            }
+            else if (Structures.Count == 1)
+            {
+                _sourceStructure = Structures[0];
+            }
         }
 
         if (syncService is not null)
@@ -278,6 +387,124 @@ public partial class MarketComparisonViewModel : ViewModelBase
         catch (TaskCanceledException) { }
     }
 
+    partial void OnStatusTextChanged(string? value)
+    {
+        StatusBarTextChanged?.Invoke();
+    }
+
+    partial void OnSelectedRowChanged(MarketComparisonRow? value)
+    {
+        if (value is not null)
+        {
+            ProfitItemName = value.TypeName;
+            ShowProfitDrawer = true;
+            RecalculateProfit();
+        }
+        else
+        {
+            ShowProfitDrawer = false;
+        }
+    }
+
+    partial void OnProfitUnitsTextChanged(string value)
+    {
+        RecalculateProfit();
+    }
+
+    private void RecalculateProfit()
+    {
+        if (SelectedRow is null) return;
+
+        if (!int.TryParse(ProfitUnitsText, out var units) || units <= 0)
+        {
+            TotalBuyCostText = "—";
+            TransportCostText = "—";
+            TransportRateLabel = null;
+            BrokerFeeText = "—";
+            SalesTaxText = "—";
+            TotalCostText = "—";
+            GrossRevenueText = "—";
+            NetProfitText = "—";
+            IskPerM3Text = "—";
+            CargoSpaceText = "—";
+            CargoWarningText = null;
+            SourceVolumeWarningText = null;
+            DestVolumeWarningText = null;
+            IsNetProfitPositive = false;
+            return;
+        }
+
+        var row = SelectedRow;
+        var brokerPct = _preferencesService.Preferences.DefaultBrokerFeePercent / 100.0;
+        var taxPct = _preferencesService.Preferences.DefaultSalesTaxPercent / 100.0;
+
+        var buyCost = (row.SourceBestSell ?? 0) * units;
+        var grossRevenue = (row.DestBestSell ?? 0) * units;
+
+        double transportCost = 0;
+        TransportRateType? rateType = null;
+        if (SelectedHaulingRoute is not null && row.Volume.HasValue)
+        {
+            var result = HaulingRateService.CalculateTotalTransportCost(SelectedHaulingRoute, row.Volume.Value, units);
+            transportCost = result.Cost;
+            rateType = result.RateType;
+        }
+
+        var brokerFee = grossRevenue * brokerPct;
+        var salesTax = grossRevenue * taxPct;
+        var totalCost = buyCost + transportCost + brokerFee + salesTax;
+        var netProfit = grossRevenue - totalCost;
+        var cargoM3 = (row.Volume ?? 0) * units;
+
+        TotalBuyCostText = buyCost.ToString("N0");
+        TransportCostText = transportCost.ToString("N0");
+        TransportRateLabel = rateType switch
+        {
+            TransportRateType.Minimum => "minimum",
+            TransportRateType.FullLoad => "full load",
+            TransportRateType.PerM3 => "per m\u00b3",
+            _ => null
+        };
+        BrokerFeeText = brokerFee.ToString("N0");
+        SalesTaxText = salesTax.ToString("N0");
+        TotalCostText = totalCost.ToString("N0");
+        GrossRevenueText = grossRevenue.ToString("N0");
+        NetProfitText = netProfit.ToString("N0");
+        IsNetProfitPositive = netProfit >= 0;
+        CargoSpaceText = $"{cargoM3:N0} m³";
+
+        // Warn if cargo exceeds full load capacity
+        if (SelectedHaulingRoute?.FullLoadCapacityM3 is > 0 && row.Volume is > 0
+            && cargoM3 > SelectedHaulingRoute.FullLoadCapacityM3.Value)
+        {
+            var maxUnits = (int)Math.Floor(SelectedHaulingRoute.FullLoadCapacityM3.Value / row.Volume.Value);
+            CargoWarningText = $"Exceeds max capacity ({SelectedHaulingRoute.FullLoadCapacityM3.Value:N0} m\u00b3). Max per load: {maxUnits:N0} units";
+        }
+        else
+        {
+            CargoWarningText = null;
+        }
+
+        // Warn if units exceed available source/dest volume
+        SourceVolumeWarningText = units > row.SourceSellVolume
+            ? $"Source only has {row.SourceSellVolume:N0} units available"
+            : null;
+
+        DestVolumeWarningText = units > row.DestSellVolume
+            ? $"Dest only has {row.DestSellVolume:N0} units listed"
+            : null;
+
+        if (cargoM3 > 0)
+        {
+            var iskPerM3 = netProfit / cargoM3;
+            IskPerM3Text = $"{iskPerM3:N0} ISK/m³";
+        }
+        else
+        {
+            IskPerM3Text = "—";
+        }
+    }
+
     partial void OnShowIconColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowCategoryColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowItemColumnChanged(bool value) => SaveColumnPreferences();
@@ -294,6 +521,16 @@ public partial class MarketComparisonViewModel : ViewModelBase
     partial void OnShowTransportCostColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowNetMarginColumnChanged(bool value) => SaveColumnPreferences();
     partial void OnShowNetMarginPctColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowSourceMdsColumnChanged(bool value) => SaveColumnPreferences();
+    partial void OnShowDestMdsColumnChanged(bool value) => SaveColumnPreferences();
+
+    partial void OnMdsDailyConsumptionTextChanged(string? value)
+    {
+        var parsed = int.TryParse(value, out var v) && v > 0 ? (int?)v : null;
+        _preferencesService.Preferences.MdsDailyConsumption = parsed;
+        _preferencesService.Save();
+        ApplyMds();
+    }
 
     partial void OnSelectedHaulingRouteChanged(HaulingRoute? value)
     {
@@ -326,6 +563,27 @@ public partial class MarketComparisonViewModel : ViewModelBase
         ResultsView?.Refresh();
     }
 
+    private void ApplyMds()
+    {
+        var daily = int.TryParse(MdsDailyConsumptionText, out var v) && v > 0 ? (int?)v : null;
+
+        foreach (var row in Results)
+        {
+            if (daily.HasValue)
+            {
+                row.SourceMds = (double)row.SourceSellVolume / daily.Value;
+                row.DestMds = (double)row.DestSellVolume / daily.Value;
+            }
+            else
+            {
+                row.SourceMds = null;
+                row.DestMds = null;
+            }
+        }
+
+        ResultsView?.Refresh();
+    }
+
     private void SaveColumnPreferences()
     {
         var prefs = _preferencesService.Preferences;
@@ -345,6 +603,37 @@ public partial class MarketComparisonViewModel : ViewModelBase
         prefs.ShowCompTransportCostColumn = ShowTransportCostColumn;
         prefs.ShowCompNetMarginColumn = ShowNetMarginColumn;
         prefs.ShowCompNetMarginPctColumn = ShowNetMarginPctColumn;
+        prefs.ShowCompSourceMdsColumn = ShowSourceMdsColumn;
+        prefs.ShowCompDestMdsColumn = ShowDestMdsColumn;
+        _preferencesService.Save();
+    }
+
+    [RelayCommand]
+    private void ApplyColumnPreset(string presetName)
+    {
+        if (!ColumnPresets.TryGetValue(presetName, out var preset)) return;
+
+        ShowIconColumn = preset.Contains("Icon");
+        ShowCategoryColumn = preset.Contains("Category");
+        ShowItemColumn = preset.Contains("Item");
+        ShowSourceSellColumn = preset.Contains("SourceSell");
+        ShowSourceBuyColumn = preset.Contains("SourceBuy");
+        ShowSourceVolumeColumn = preset.Contains("SourceVolume");
+        ShowDestSellColumn = preset.Contains("DestSell");
+        ShowDestBuyColumn = preset.Contains("DestBuy");
+        ShowDestVolumeColumn = preset.Contains("DestVolume");
+        ShowVolumeM3Column = preset.Contains("VolumeM3");
+        ShowMarginColumn = preset.Contains("Margin");
+        ShowMarginPctColumn = preset.Contains("MarginPct");
+        ShowRoundedColumn = preset.Contains("Rounded");
+        ShowTransportCostColumn = preset.Contains("TransportCost");
+        ShowNetMarginColumn = preset.Contains("NetMargin");
+        ShowNetMarginPctColumn = preset.Contains("NetMarginPct");
+        ShowSourceMdsColumn = preset.Contains("SourceMds");
+        ShowDestMdsColumn = preset.Contains("DestMds");
+
+        ActivePresetName = presetName;
+        _preferencesService.Preferences.ActiveColumnPreset = presetName;
         _preferencesService.Save();
     }
 
@@ -389,6 +678,11 @@ public partial class MarketComparisonViewModel : ViewModelBase
 
             SaveFilterSettings();
             SaveSortSettings();
+
+            // Save comparison pair (Phase 2F)
+            _preferencesService.Preferences.LastCompareSourceId = SourceStructure.StructureId.Value;
+            _preferencesService.Preferences.LastCompareDestId = DestStructure.StructureId.Value;
+            _preferencesService.Save();
 
             var filters = _preferencesService.Preferences.ComparisonFilters;
             var excluded = _preferencesService.Preferences.ExcludedTypeIds;
@@ -437,12 +731,28 @@ public partial class MarketComparisonViewModel : ViewModelBase
                 }
             }
 
+            // Apply MDS
+            if (int.TryParse(MdsDailyConsumptionText, out var daily) && daily > 0)
+            {
+                foreach (var row in rows)
+                {
+                    row.SourceMds = (double)row.SourceSellVolume / daily;
+                    row.DestMds = (double)row.DestSellVolume / daily;
+                }
+            }
+
             var view = new DataGridCollectionView(Results);
             AddSortDescriptions(view);
             view.Filter = FilterRow;
             ResultsView = view;
 
             StatusText = $"{Results.Count} items found — {DateTime.Now:HH:mm:ss}";
+
+            // Save search term
+            SaveSearchTerm(SearchText);
+
+            // Save to comparison history (Phase 3B)
+            SaveComparisonHistory(rows);
         }
         catch (Exception ex)
         {
@@ -452,6 +762,58 @@ public partial class MarketComparisonViewModel : ViewModelBase
         {
             IsLoading = false;
         }
+    }
+
+    private void SaveComparisonHistory(List<MarketComparisonRow> rows)
+    {
+        if (SourceStructure is null || DestStructure is null) return;
+
+        var topItem = rows.OrderByDescending(r => r.MarginPercent ?? 0).FirstOrDefault();
+        var entry = new ComparisonHistoryEntry
+        {
+            SourceId = SourceStructure.StructureId.Value,
+            SourceName = SourceStructure.Name,
+            DestId = DestStructure.StructureId.Value,
+            DestName = DestStructure.Name,
+            Timestamp = DateTime.UtcNow.ToString("o"),
+            ResultCount = rows.Count,
+            TopMarginItem = topItem?.TypeName
+        };
+
+        ComparisonHistory.Insert(0, entry);
+        while (ComparisonHistory.Count > 10)
+            ComparisonHistory.RemoveAt(ComparisonHistory.Count - 1);
+
+        _preferencesService.Preferences.ComparisonHistory = ComparisonHistory.ToList();
+        _preferencesService.Save();
+    }
+
+    [RelayCommand]
+    private void LoadHistoryEntry(ComparisonHistoryEntry? entry)
+    {
+        if (entry is null) return;
+
+        var src = Structures.FirstOrDefault(s => s.StructureId.Value == entry.SourceId);
+        var dst = Structures.FirstOrDefault(s => s.StructureId.Value == entry.DestId);
+
+        if (src is not null) SourceStructure = src;
+        if (dst is not null) DestStructure = dst;
+
+        CompareCommand.Execute(null);
+    }
+
+    private void SaveSearchTerm(string? term)
+    {
+        if (string.IsNullOrWhiteSpace(term)) return;
+
+        var trimmed = term.Trim();
+        RecentSearches.Remove(trimmed);
+        RecentSearches.Insert(0, trimmed);
+        while (RecentSearches.Count > 20)
+            RecentSearches.RemoveAt(RecentSearches.Count - 1);
+
+        _preferencesService.Preferences.RecentSearches = RecentSearches.ToList();
+        _preferencesService.Save();
     }
 
     private RoundedMarketComparer BuildComparer()
@@ -561,6 +923,83 @@ public partial class MarketComparisonViewModel : ViewModelBase
         }
 
         return true;
+    }
+
+    // Context menu commands
+
+    [RelayCommand]
+    private async Task CopyRow(MarketComparisonRow? row)
+    {
+        if (row is null || _clipboardService is null) return;
+        await _clipboardService.CopyRowAsync(KeyBindingHelper.FormatComparisonRow(row));
+    }
+
+    [RelayCommand]
+    private async Task CopyAllResults()
+    {
+        if (_clipboardService is null) return;
+        await _clipboardService.CopyGridAsync(Results.Select(KeyBindingHelper.FormatComparisonRow));
+    }
+
+    [RelayCommand]
+    private async Task OpenMarketInGame(MarketComparisonRow? row)
+    {
+        if (row is null || _esi is null) return;
+        await _esi.Ui.OpenMarketDetailsAsync((int)row.TypeId);
+    }
+
+    [RelayCommand]
+    private void ExcludeItem(MarketComparisonRow? row)
+    {
+        if (row is null) return;
+
+        if (!_preferencesService.Preferences.ExcludedTypeIds.Contains(row.TypeId))
+        {
+            _preferencesService.Preferences.ExcludedTypeIds.Add(row.TypeId);
+            _preferencesService.Save();
+
+            Results.Remove(row);
+            ResultsView?.Refresh();
+        }
+    }
+
+    [RelayCommand]
+    private void AddToWatchlist(MarketComparisonRow? row)
+    {
+        if (row is null || _watchlistService is null) return;
+        _watchlistService.Add(row.TypeId, row.TypeName);
+    }
+
+    [RelayCommand]
+    private void RemoveFromWatchlist(MarketComparisonRow? row)
+    {
+        if (row is null || _watchlistService is null) return;
+        _watchlistService.Remove(row.TypeId);
+    }
+
+    [RelayCommand]
+    private async Task CopyProfitSummary()
+    {
+        if (_clipboardService is null || SelectedRow is null) return;
+
+        var sb = new StringBuilder();
+        sb.AppendLine($"**{ProfitItemName}** — {ProfitUnitsText} units");
+        sb.AppendLine($"Gross Revenue: {GrossRevenueText} ISK");
+        sb.AppendLine($"Buy Cost: {TotalBuyCostText} ISK");
+        sb.AppendLine($"Transport: {TransportCostText} ISK");
+        sb.AppendLine($"Broker Fee: {BrokerFeeText} ISK");
+        sb.AppendLine($"Sales Tax: {SalesTaxText} ISK");
+        sb.AppendLine($"Total Cost: {TotalCostText} ISK");
+        sb.AppendLine($"**Net Profit: {NetProfitText} ISK**");
+        sb.AppendLine($"Cargo: {CargoSpaceText}");
+
+        await _clipboardService.CopyCellAsync(sb.ToString());
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = null;
     }
 
     private static double? TryParseDouble(string? text)

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
@@ -44,7 +45,17 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     private string _lastSyncedText = "Never synced";
 
+    // Status bar (Phase 1E)
+    [ObservableProperty]
+    private string _viewStatusText = "";
+
+    [ObservableProperty]
+    private string _syncCooldownText = "";
+
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
+
+    // Watchlist (Phase 3C)
+    public WatchlistService? WatchlistService { get; }
 
     private readonly EsiClient _esi;
     private readonly AuthenticationService _authentication;
@@ -56,9 +67,11 @@ public partial class MainViewModel : ViewModelBase
     private readonly StructureMarketRepository? _marketRepository;
     private readonly SdeUpdateService? _sdeUpdateService;
     private readonly HaulingRateService? _haulingRateService;
+    private readonly ClipboardService? _clipboardService;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
+    private DispatcherTimer? _statusTimer;
 
     /// <summary>
     /// Callback for showing a confirmation dialog. Set by the View's code-behind.
@@ -83,7 +96,9 @@ public partial class MainViewModel : ViewModelBase
         MarketSyncService marketSyncService,
         StructureMarketRepository marketRepository,
         SdeUpdateService sdeUpdateService,
-        HaulingRateService haulingRateService)
+        HaulingRateService haulingRateService,
+        ClipboardService clipboardService,
+        WatchlistService watchlistService)
     {
         _esi = esi;
         _authentication = authentication;
@@ -95,10 +110,57 @@ public partial class MainViewModel : ViewModelBase
         _marketRepository = marketRepository;
         _sdeUpdateService = sdeUpdateService;
         _haulingRateService = haulingRateService;
+        _clipboardService = clipboardService;
+        WatchlistService = watchlistService;
         InitializeNavigation();
         _ = TryRestoreSession();
         _ = LoadLastSyncTime();
         _ = ResolveUnknownTypes();
+        StartStatusTimer();
+    }
+
+    private void StartStatusTimer()
+    {
+        _statusTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMinutes(1)
+        };
+        _statusTimer.Tick += (_, _) =>
+        {
+            UpdateLastSyncedText();
+            UpdateCooldownText();
+            UpdateViewStatus();
+        };
+        _statusTimer.Start();
+    }
+
+    private void UpdateCooldownText()
+    {
+        if (_lastSyncedAt is null)
+        {
+            SyncCooldownText = "";
+            return;
+        }
+
+        var elapsed = DateTimeOffset.UtcNow - _lastSyncedAt.Value;
+        var remaining = SyncCooldown - elapsed;
+
+        if (remaining.TotalSeconds <= 0)
+        {
+            SyncCooldownText = "Sync available";
+        }
+        else
+        {
+            SyncCooldownText = $"Next sync in {(int)remaining.TotalMinutes}m";
+        }
+    }
+
+    private void UpdateViewStatus()
+    {
+        if (CurrentView is IStatusProvider provider)
+        {
+            ViewStatusText = provider.StatusBarText;
+        }
     }
 
     private async Task ResolveUnknownTypes()
@@ -123,6 +185,7 @@ public partial class MainViewModel : ViewModelBase
         {
             _lastSyncedAt = await Task.Run(() => _marketRepository.GetLatestSyncTimeAsync());
             UpdateLastSyncedText();
+            UpdateCooldownText();
         }
         catch
         {
@@ -197,7 +260,7 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "My Orders",
             RequiresAuthentication = true,
-            Factory = () => new MyOrdersViewModel(_esi, _authenticatedCharacterId!.Value)
+            Factory = () => new MyOrdersViewModel(_esi, _authenticatedCharacterId!.Value, _clipboardService)
         });
 
         _allNavigationItems.Add(new NavigationItem
@@ -205,7 +268,7 @@ public partial class MainViewModel : ViewModelBase
             Label = "Structure Orders",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
-                ? new StructureOrdersViewModel(_structureSettings, _preferencesService, _marketRepository, _marketSyncService)
+                ? new StructureOrdersViewModel(_structureSettings, _preferencesService, _marketRepository, _syncService: _marketSyncService, _esi, _clipboardService, WatchlistService)
                 : throw new InvalidOperationException("StructureOrdersViewModel requires UserPreferencesService and StructureMarketRepository")
         });
 
@@ -214,7 +277,7 @@ public partial class MainViewModel : ViewModelBase
             Label = "Market Compare",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
-                ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketSyncService)
+                ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketSyncService, _esi, _clipboardService, WatchlistService)
                 : new MarketComparisonViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
         });
 
@@ -230,8 +293,8 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Settings",
             Factory = () => _esi is not null && _authenticatedCharacterId is not null && _preferencesService is not null
-                ? new SettingsViewModel(_structureSettings, _themeService, _preferencesService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService)
-                : new SettingsViewModel(_structureSettings, _themeService, _preferencesService ?? new UserPreferencesService(), _sdeUpdateService)
+                ? new SettingsViewModel(_structureSettings, _themeService, _preferencesService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService, _sdeDb, _marketRepository)
+                : new SettingsViewModel(_structureSettings, _themeService, _preferencesService ?? new UserPreferencesService(), _sdeUpdateService, _sdeDb, _marketRepository)
         });
 
         RefreshNavigationItems();
@@ -264,11 +327,22 @@ public partial class MainViewModel : ViewModelBase
         {
             CurrentView = value.Factory();
             StatusMessage = value.Label;
+            UpdateViewStatus();
         }
         else
         {
             CurrentView = null;
             StatusMessage = "Ready";
+            ViewStatusText = "";
+        }
+    }
+
+    [RelayCommand]
+    private void NavigateToIndex(int index)
+    {
+        if (index >= 0 && index < NavigationItems.Count)
+        {
+            SelectedNavigationItem = NavigationItems[index];
         }
     }
 
@@ -337,6 +411,7 @@ public partial class MainViewModel : ViewModelBase
 
             _lastSyncedAt = DateTimeOffset.UtcNow;
             UpdateLastSyncedText();
+            UpdateCooldownText();
         }
         catch (Exception ex)
         {
@@ -345,6 +420,24 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             IsSyncing = false;
+        }
+    }
+
+    [RelayCommand]
+    private void NavigateToWatchlistItem(WatchedItem? item)
+    {
+        if (item is null) return;
+
+        // Navigate to Structure Orders
+        var structureOrdersNav = NavigationItems.FirstOrDefault(n => n.Label == "Structure Orders");
+        if (structureOrdersNav is not null)
+        {
+            SelectedNavigationItem = structureOrdersNav;
+            // Pre-search the item name in the structure orders view
+            if (CurrentView is StructureOrdersViewModel sovm)
+            {
+                sovm.SearchText = item.TypeName;
+            }
         }
     }
 }

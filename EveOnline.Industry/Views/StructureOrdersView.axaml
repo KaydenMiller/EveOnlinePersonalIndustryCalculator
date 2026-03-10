@@ -16,6 +16,12 @@
         <helpers:IskConverter x:Key="IskFmt"/>
     </UserControl.Resources>
 
+    <!-- Per-view KeyBindings -->
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}"/>
+        <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}"/>
+    </UserControl.KeyBindings>
+
     <Grid RowDefinitions="Auto,Auto,*,Auto">
 
         <!-- Row 0: Header -->
@@ -35,6 +41,12 @@
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
+                <!-- Data freshness indicator (Phase 2C) -->
+                <TextBlock Text="{Binding DataFreshnessText}"
+                           FontSize="11"
+                           VerticalAlignment="Center"
+                           IsVisible="{Binding DataFreshnessText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Opacity="0.7"/>
                 <Button Content="Refresh"
                         Command="{Binding LoadItemsCommand}"
                         IsEnabled="{Binding !IsLoading}"
@@ -60,9 +72,12 @@
                              VerticalAlignment="Center"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox Watermark="Search by name or category..."
-                         Text="{Binding SearchText, Mode=TwoWay}"
-                         MinWidth="400"/>
+                <AutoCompleteBox x:Name="SearchBox"
+                                 Watermark="Search by name or category..."
+                                 Text="{Binding SearchText, Mode=TwoWay}"
+                                 ItemsSource="{Binding RecentSearches}"
+                                 FilterMode="ContainsOrdinal"
+                                 MinWidth="400"/>
                 <ProgressBar IsIndeterminate="True"
                              IsVisible="{Binding IsSearching}"
                              Width="80"
@@ -122,11 +137,67 @@
             <!-- Right panel: Order details -->
             <Grid Grid.Column="2">
                 <!-- Orders content (visible when an item is selected) -->
-                <Grid RowDefinitions="Auto,*,Auto,*"
+                <Grid RowDefinitions="Auto,Auto,*,Auto,*"
                       IsVisible="{Binding SelectedItem, Converter={x:Static ObjectConverters.IsNotNull}}">
 
+                    <!-- Item Summary Panel (Phase 2E) -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,8"
+                            IsVisible="{Binding SelectedItemName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Image Grid.Column="0"
+                                   Width="64" Height="64"
+                                   asyncImageLoader:ImageLoader.Source="{Binding SelectedItemIconUrl}"
+                                   VerticalAlignment="Top"
+                                   Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="{Binding SelectedItemName}"
+                                           FontSize="16" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding SelectedItemCategory}"
+                                           FontSize="11" Opacity="0.6"/>
+                                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" Margin="0,6,0,0">
+                                    <StackPanel Grid.Column="0" Spacing="1" Margin="0,0,16,0">
+                                        <TextBlock Text="Best Sell" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding BestSellText}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,16,0">
+                                        <TextBlock Text="Best Buy" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding BestBuyText}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="1" Margin="0,0,16,0">
+                                        <TextBlock Text="Spread" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding SpreadText}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="3" Spacing="1" Margin="0,0,16,0">
+                                        <TextBlock Text="Sell Vol" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding SellVolumeText}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="4" Spacing="1" Margin="0,0,16,0">
+                                        <TextBlock Text="Buy Vol" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding BuyVolumeText}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="5" Spacing="1">
+                                        <TextBlock Text="Vol (m&#xB3;)" FontSize="10" Opacity="0.5"/>
+                                        <TextBlock Text="{Binding VolumeM3Text}" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                                <Button Content="Open in Game"
+                                        Command="{Binding OpenMarketInGameCommand}"
+                                        FontSize="11" Padding="8,4"/>
+                                <Button Content="Show Info"
+                                        Command="{Binding ShowInfoInGameCommand}"
+                                        FontSize="11" Padding="8,4"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
                     <!-- Sell orders header -->
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
                         <TextBlock Text="Sell Orders" FontWeight="SemiBold" FontSize="14"/>
                         <TextBlock Text="{Binding SellOrders.Count, StringFormat=({0})}"
                                    Opacity="0.6" VerticalAlignment="Center"/>
@@ -137,7 +208,7 @@
                     </StackPanel>
 
                     <!-- Sell orders DataGrid -->
-                    <DataGrid Grid.Row="1"
+                    <DataGrid Grid.Row="2"
                               x:CompileBindings="False"
                               ItemsSource="{Binding SellOrders}"
                               IsReadOnly="True"
@@ -148,6 +219,34 @@
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
                               Margin="0,0,0,8">
+                        <DataGrid.Styles>
+                            <Style Selector="DataGridRow">
+                                <Setter Property="ContextMenu">
+                                    <Setter.Value>
+                                        <ContextMenu>
+                                            <MenuItem Header="Copy Price"
+                                                      Command="{Binding Data.CopyPriceCommand, Source={StaticResource Proxy}}"
+                                                      CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Copy Row"
+                                                      Command="{Binding Data.CopyOrderRowCommand, Source={StaticResource Proxy}}"
+                                                      CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Copy All Sell Orders"
+                                                      Command="{Binding Data.CopyAllSellOrdersCommand, Source={StaticResource Proxy}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Open Market in Game"
+                                                      Command="{Binding Data.OpenMarketInGameCommand, Source={StaticResource Proxy}}"/>
+                                            <MenuItem Header="Show Info in Game"
+                                                      Command="{Binding Data.ShowInfoInGameCommand, Source={StaticResource Proxy}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Exclude Item"
+                                                      Command="{Binding Data.ExcludeItemCommand, Source={StaticResource Proxy}}"/>
+                                            <MenuItem Header="Add to Watchlist"
+                                                      Command="{Binding Data.AddToWatchlistCommand, Source={StaticResource Proxy}}"/>
+                                        </ContextMenu>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </DataGrid.Styles>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
                                                 IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>
@@ -165,14 +264,14 @@
                     </DataGrid>
 
                     <!-- Buy orders header -->
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
                         <TextBlock Text="Buy Orders" FontWeight="SemiBold" FontSize="14"/>
                         <TextBlock Text="{Binding BuyOrders.Count, StringFormat=({0})}"
                                    Opacity="0.6" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Buy orders DataGrid -->
-                    <DataGrid Grid.Row="3"
+                    <DataGrid Grid.Row="4"
                               x:CompileBindings="False"
                               ItemsSource="{Binding BuyOrders}"
                               IsReadOnly="True"
@@ -182,6 +281,34 @@
                               GridLinesVisibility="Horizontal"
                               BorderThickness="1"
                               BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                        <DataGrid.Styles>
+                            <Style Selector="DataGridRow">
+                                <Setter Property="ContextMenu">
+                                    <Setter.Value>
+                                        <ContextMenu>
+                                            <MenuItem Header="Copy Price"
+                                                      Command="{Binding Data.CopyPriceCommand, Source={StaticResource Proxy}}"
+                                                      CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Copy Row"
+                                                      Command="{Binding Data.CopyOrderRowCommand, Source={StaticResource Proxy}}"
+                                                      CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Copy All Buy Orders"
+                                                      Command="{Binding Data.CopyAllBuyOrdersCommand, Source={StaticResource Proxy}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Open Market in Game"
+                                                      Command="{Binding Data.OpenMarketInGameCommand, Source={StaticResource Proxy}}"/>
+                                            <MenuItem Header="Show Info in Game"
+                                                      Command="{Binding Data.ShowInfoInGameCommand, Source={StaticResource Proxy}}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Exclude Item"
+                                                      Command="{Binding Data.ExcludeItemCommand, Source={StaticResource Proxy}}"/>
+                                            <MenuItem Header="Add to Watchlist"
+                                                      Command="{Binding Data.AddToWatchlistCommand, Source={StaticResource Proxy}}"/>
+                                        </ContextMenu>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </DataGrid.Styles>
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Price (ISK)" Binding="{Binding Price, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
                                                 IsVisible="{Binding Data.ShowPriceColumn, Source={StaticResource Proxy}}"/>

@@ -2,6 +2,7 @@ using EveOnline.Esi.Client.Endpoints.Industry;
 using EveOnline.Esi.Client.Endpoints.Market;
 using EveOnline.Esi.Client.Endpoints.Search;
 using EveOnline.Esi.Client.Endpoints.Skills;
+using EveOnline.Esi.Client.Endpoints.Ui;
 using EveOnline.Esi.Client.Endpoints.Universe;
 using EveOnline.Esi.Client.Endpoints.Wallet;
 using Microsoft.Extensions.Caching.Distributed;
@@ -65,6 +66,7 @@ public static class DependencyInjectionExtensions
         services.AddTransient<MarketClient>();
         services.AddTransient<SearchClient>();
         services.AddTransient<SkillClient>();
+        services.AddTransient<UiClient>();
         services.AddTransient<UniverseClient>();
         services.AddTransient<WalletClient>();
         services.AddTransient<EsiClient>();
