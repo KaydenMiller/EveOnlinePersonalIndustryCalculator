@@ -46,6 +46,41 @@
                 </ListBox>
             </StackPanel>
 
+            <!-- Static Data Section -->
+            <StackPanel Spacing="12" IsVisible="{Binding HasSdeService}">
+                <TextBlock Text="STATIC DATA"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           LetterSpacing="1"/>
+
+                <TextBlock Text="The EVE Static Data Export (SDE) contains item types, market groups, blueprints, and more. Check for updates to get the latest data from CCP."
+                           FontSize="12"
+                           Opacity="0.7"
+                           TextWrapping="Wrap"/>
+
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Check for Updates"
+                            Command="{Binding CheckSdeUpdateCommand}"
+                            IsEnabled="{Binding !IsCheckingSde}"/>
+                    <Button Content="Update Now"
+                            Command="{Binding ApplySdeUpdateCommand}"
+                            IsVisible="{Binding SdeUpdateAvailable}"
+                            IsEnabled="{Binding !IsCheckingSde}"/>
+                </StackPanel>
+
+                <ProgressBar Minimum="0"
+                             Maximum="100"
+                             Value="{Binding SdeProgress}"
+                             IsVisible="{Binding ShowSdeProgress}"
+                             Height="4"/>
+
+                <TextBlock Text="{Binding SdeStatusMessage}"
+                           IsVisible="{Binding SdeStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           FontSize="12"
+                           Opacity="0.7"/>
+            </StackPanel>
+
             <!-- Known Structures Section -->
             <StackPanel Spacing="12">
                 <TextBlock Text="KNOWN STRUCTURES"

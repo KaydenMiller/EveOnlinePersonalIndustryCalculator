@@ -4,6 +4,7 @@ using Avalonia.Data.Core;
 using Avalonia.Data.Core.Plugins;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Reflection;
 using Avalonia.Markup.Xaml;
 using EveOnline.Esi.Client;
@@ -21,6 +22,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Serilog;
 
 namespace EveOnline.Industry;
@@ -81,6 +83,10 @@ public partial class App : Application
             new ThemeService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<StructureMarketRepository>();
         services.AddSingleton<MarketSyncService>();
+        services.AddHttpClient("sde", client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
+        });
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
         services.AddLocalDatabase("./localdata.db");
@@ -90,6 +96,13 @@ public partial class App : Application
             options.UseSqlite($"Data Source={sdePath};Mode=ReadOnly");
         });
         services.AddLogging(builder => builder.AddSerilog());
+        services.AddSingleton<SdeUpdateService>(sp =>
+            new SdeUpdateService(
+                sp.GetRequiredService<UserPreferencesService>(),
+                sp.GetRequiredService<IHttpClientFactory>(),
+                sp.GetRequiredService<EveOnlineDbContext>(),
+                sp.GetRequiredService<ILogger<SdeUpdateService>>(),
+                sdePath));
 
         // Creates a ServiceProvider containing services from the provided IServiceCollection
         var provider = services.BuildServiceProvider();

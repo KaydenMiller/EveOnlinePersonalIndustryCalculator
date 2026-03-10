@@ -54,6 +54,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly UserPreferencesService? _preferencesService;
     private readonly MarketSyncService? _marketSyncService;
     private readonly StructureMarketRepository? _marketRepository;
+    private readonly SdeUpdateService? _sdeUpdateService;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
@@ -79,7 +80,8 @@ public partial class MainViewModel : ViewModelBase
         ThemeService themeService,
         UserPreferencesService preferencesService,
         MarketSyncService marketSyncService,
-        StructureMarketRepository marketRepository)
+        StructureMarketRepository marketRepository,
+        SdeUpdateService sdeUpdateService)
     {
         _esi = esi;
         _authentication = authentication;
@@ -89,6 +91,7 @@ public partial class MainViewModel : ViewModelBase
         _preferencesService = preferencesService;
         _marketSyncService = marketSyncService;
         _marketRepository = marketRepository;
+        _sdeUpdateService = sdeUpdateService;
         InitializeNavigation();
         _ = TryRestoreSession();
         _ = LoadLastSyncTime();
@@ -201,8 +204,8 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Settings",
             Factory = () => _esi is not null && _authenticatedCharacterId is not null
-                ? new SettingsViewModel(_structureSettings, _themeService, _esi, _authenticatedCharacterId.Value)
-                : new SettingsViewModel(_structureSettings, _themeService)
+                ? new SettingsViewModel(_structureSettings, _themeService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService)
+                : new SettingsViewModel(_structureSettings, _themeService, _sdeUpdateService)
         });
 
         RefreshNavigationItems();

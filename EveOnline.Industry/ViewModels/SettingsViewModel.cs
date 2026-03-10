@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -18,6 +19,9 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly ThemeService _themeService;
     private readonly EsiClient? _esi;
     private readonly CharacterId? _characterId;
+    private readonly SdeUpdateService? _sdeUpdateService;
+    private CancellationTokenSource? _sdeCts;
+    private string? _pendingRemoteMd5;
 
     [ObservableProperty]
     private string _newStructureId = "";
@@ -55,23 +59,41 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private StructureSearchResult? _selectedSearchResult;
 
+    // SDE update state
+    [ObservableProperty]
+    private bool _isCheckingSde;
+
+    [ObservableProperty]
+    private string? _sdeStatusMessage;
+
+    [ObservableProperty]
+    private double _sdeProgress;
+
+    [ObservableProperty]
+    private bool _sdeUpdateAvailable;
+
+    [ObservableProperty]
+    private bool _showSdeProgress;
+
     public ObservableCollection<StructureSearchResult> SearchResults { get; } = new();
 
     public bool CanSearch => _esi is not null && _characterId is not null;
+    public bool HasSdeService => _sdeUpdateService is not null;
 
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
     public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, SdeUpdateService? sdeUpdateService = null)
     {
         _structureSettings = structureSettings;
         _themeService = themeService;
+        _sdeUpdateService = sdeUpdateService;
         _selectedTheme = themeService.SelectedTheme;
         _defaultStructure = structureSettings.DefaultStructure;
     }
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, EsiClient esi, CharacterId characterId)
-        : this(structureSettings, themeService)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null)
+        : this(structureSettings, themeService, sdeUpdateService)
     {
         _esi = esi;
         _characterId = characterId;
@@ -219,5 +241,79 @@ public partial class SettingsViewModel : ViewModelBase
 
         SearchResults.Remove(SelectedSearchResult);
         SelectedSearchResult = null;
+    }
+
+    [RelayCommand]
+    private async Task CheckSdeUpdate()
+    {
+        if (_sdeUpdateService is null) return;
+
+        try
+        {
+            IsCheckingSde = true;
+            SdeStatusMessage = "Checking for updates...";
+            SdeUpdateAvailable = false;
+
+            var result = await _sdeUpdateService.CheckForUpdateAsync();
+
+            if (result.IsUpdateAvailable)
+            {
+                _pendingRemoteMd5 = result.RemoteMd5;
+                SdeUpdateAvailable = true;
+                SdeStatusMessage = "A new SDE version is available.";
+            }
+            else
+            {
+                SdeStatusMessage = "SDE is up to date.";
+            }
+        }
+        catch (Exception ex)
+        {
+            SdeStatusMessage = $"Check failed: {ex.Message}";
+        }
+        finally
+        {
+            IsCheckingSde = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ApplySdeUpdate()
+    {
+        if (_sdeUpdateService is null) return;
+
+        _sdeCts?.Cancel();
+        _sdeCts = new CancellationTokenSource();
+
+        try
+        {
+            IsCheckingSde = true;
+            ShowSdeProgress = true;
+            SdeUpdateAvailable = false;
+            SdeProgress = 0;
+
+            var progress = new Progress<(double percent, string status)>(p =>
+            {
+                SdeProgress = p.percent;
+                SdeStatusMessage = p.status;
+            });
+
+            await _sdeUpdateService.UpdateAsync(progress, _sdeCts.Token);
+
+            ShowSdeProgress = false;
+        }
+        catch (OperationCanceledException)
+        {
+            SdeStatusMessage = "Update cancelled.";
+        }
+        catch (Exception ex)
+        {
+            SdeStatusMessage = $"Update failed: {ex.Message}";
+        }
+        finally
+        {
+            IsCheckingSde = false;
+            ShowSdeProgress = false;
+        }
     }
 }

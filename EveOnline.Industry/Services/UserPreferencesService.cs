@@ -36,6 +36,9 @@ public class UserPreferences
     public MarketComparisonSortSettings ComparisonSort { get; set; } = new();
     public List<long> ExcludedTypeIds { get; set; } = [];
 
+    // SDE update tracking
+    public string? SdeMd5Hash { get; set; }
+
     // Comparison column visibility
     public bool ShowCompIconColumn { get; set; } = true;
     public bool ShowCompCategoryColumn { get; set; } = true;

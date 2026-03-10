@@ -4,7 +4,8 @@
       "Bash(dotnet build:*)",
       "Bash(sqlite3:*)",
       "Bash(dotnet restore:*)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(wc:*)"
     ]
   }
 }
