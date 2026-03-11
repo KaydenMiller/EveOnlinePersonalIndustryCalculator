@@ -1,3 +1,4 @@
+using System;
 using System.Collections.ObjectModel;
 using System.Linq;
 using EveOnline.Core.Ids;
@@ -10,6 +11,21 @@ public enum MarketLocationType
     NpcStation
 }
 
+/// <summary>
+/// Per-structure configuration for which price to use in comparisons.
+/// </summary>
+public enum PriceCompareType
+{
+    /// <summary>MIN(sell) — cheapest sell order (default, safest for buying).</summary>
+    LowestSell,
+    /// <summary>MAX(sell) — most expensive sell order.</summary>
+    HighestSell,
+    /// <summary>MIN(buy) — cheapest buy order.</summary>
+    LowestBuy,
+    /// <summary>MAX(buy) — highest buy order (best instant-sell price).</summary>
+    HighestBuy
+}
+
 public class KnownStructure
 {
     public StructureId StructureId { get; }
@@ -17,20 +33,46 @@ public class KnownStructure
     public MarketLocationType LocationType { get; }
     public RegionId RegionId { get; }
 
-    public KnownStructure(StructureId structureId, string name)
+    /// <summary>Which price to use when this structure is in the Source position.</summary>
+    public PriceCompareType SourceComparePrice { get; set; }
+
+    /// <summary>Which price to use when this structure is in the Destination position.</summary>
+    public PriceCompareType DestComparePrice { get; set; }
+
+    public KnownStructure(StructureId structureId, string name,
+        PriceCompareType sourceComparePrice = PriceCompareType.LowestSell,
+        PriceCompareType destComparePrice = PriceCompareType.LowestSell)
     {
         StructureId = structureId;
         Name = name;
         LocationType = MarketLocationType.PlayerStructure;
+        SourceComparePrice = sourceComparePrice;
+        DestComparePrice = destComparePrice;
     }
 
-    public KnownStructure(StructureId structureId, string name, RegionId regionId)
+    public KnownStructure(StructureId structureId, string name, RegionId regionId,
+        PriceCompareType sourceComparePrice = PriceCompareType.LowestSell,
+        PriceCompareType destComparePrice = PriceCompareType.LowestSell)
     {
         StructureId = structureId;
         Name = name;
         LocationType = MarketLocationType.NpcStation;
         RegionId = regionId;
+        SourceComparePrice = sourceComparePrice;
+        DestComparePrice = destComparePrice;
     }
+
+    public static string ToPriceColumn(PriceCompareType type, string alias) => type switch
+    {
+        PriceCompareType.LowestSell  => $"{alias}.MinSellPrice",
+        PriceCompareType.HighestSell => $"{alias}.MaxSellPrice",
+        PriceCompareType.LowestBuy   => $"{alias}.MinBuyPrice",
+        PriceCompareType.HighestBuy  => $"{alias}.MaxBuyPrice",
+        _ => $"{alias}.MinSellPrice"
+    };
+
+    public static bool IsSellType(PriceCompareType type) =>
+        type is PriceCompareType.LowestSell or PriceCompareType.HighestSell;
 }
 
 public class StructureSettingsService
@@ -62,9 +104,11 @@ public class StructureSettingsService
             foreach (var s in saved)
             {
                 var structureId = new StructureId(s.StructureId);
+                Enum.TryParse<PriceCompareType>(s.SourceComparePrice, out var srcPrice);
+                Enum.TryParse<PriceCompareType>(s.DestComparePrice, out var dstPrice);
                 var structure = s.LocationType == nameof(MarketLocationType.NpcStation)
-                    ? new KnownStructure(structureId, s.Name, new RegionId(s.RegionId))
-                    : new KnownStructure(structureId, s.Name);
+                    ? new KnownStructure(structureId, s.Name, new RegionId(s.RegionId), srcPrice, dstPrice)
+                    : new KnownStructure(structureId, s.Name, srcPrice, dstPrice);
                 Structures.Add(structure);
             }
         }
@@ -123,6 +167,11 @@ public class StructureSettingsService
         SaveStructures();
     }
 
+    public void SaveStructureComparePrice()
+    {
+        SaveStructures();
+    }
+
     private void SaveStructures()
     {
         if (_preferencesService is null) return;
@@ -132,7 +181,9 @@ public class StructureSettingsService
             StructureId = s.StructureId.Value,
             Name = s.Name,
             LocationType = s.LocationType.ToString(),
-            RegionId = s.RegionId.Value
+            RegionId = s.RegionId.Value,
+            SourceComparePrice = s.SourceComparePrice.ToString(),
+            DestComparePrice = s.DestComparePrice.ToString()
         }).ToList();
         _preferencesService.Preferences.DefaultStructureId = DefaultStructure?.StructureId.Value;
         _preferencesService.Save();

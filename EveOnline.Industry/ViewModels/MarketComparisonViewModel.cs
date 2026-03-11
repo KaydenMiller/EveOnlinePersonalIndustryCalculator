@@ -36,6 +36,10 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
     private CancellationTokenSource? _searchCts;
 
+    // Per-structure price comparison type
+    private PriceCompareType _sourcePriceType;
+    private PriceCompareType _destPriceType;
+
     // Named filter field references
     private readonly FilterField _minSellPrice;
     private readonly FilterField _maxSellPrice;
@@ -81,6 +85,13 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
     [ObservableProperty]
     private string? _destFreshnessText;
+
+    // Price type labels (updated when structures change)
+    [ObservableProperty]
+    private string _sourcePriceLabel = "Sell Orders";
+
+    [ObservableProperty]
+    private string _destPriceLabel = "Sell Orders";
 
     // Column visibility
     [ObservableProperty] private bool _showIconColumn = true;
@@ -138,6 +149,16 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
     [ObservableProperty] private bool _isNetProfitPositive;
     [ObservableProperty] private double _netProfitValue;
 
+    // Price detail for selected item
+    [ObservableProperty] private string? _sourceMinSellText;
+    [ObservableProperty] private string? _sourceMaxSellText;
+    [ObservableProperty] private string? _sourceMinBuyText;
+    [ObservableProperty] private string? _sourceMaxBuyText;
+    [ObservableProperty] private string? _destMinSellText;
+    [ObservableProperty] private string? _destMaxSellText;
+    [ObservableProperty] private string? _destMinBuyText;
+    [ObservableProperty] private string? _destMaxBuyText;
+
     // Search history (Phase 3E)
     public ObservableCollection<string> RecentSearches { get; } = new();
 
@@ -150,11 +171,11 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         new("Margin", "Margin"),
         new("Margin %", "MarginPercent"),
         new("Volume (m³)", "Volume"),
-        new("Src Sell", "SourceBestSell"),
-        new("Src Buy", "SourceBestBuy"),
+        new("Src Min Sell", "SourceMinSell"),
+        new("Src Max Buy", "SourceMaxBuy"),
         new("Src Vol", "SourceSellVolume"),
-        new("Dst Sell", "DestBestSell"),
-        new("Dst Buy", "DestBestBuy"),
+        new("Dst Min Sell", "DestMinSell"),
+        new("Dst Max Buy", "DestMaxBuy"),
         new("Dst Vol", "DestSellVolume"),
         new("Net Margin", "NetMargin"),
         new("Net Margin %", "NetMarginPercent"),
@@ -338,6 +359,27 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         }
     }
 
+    partial void OnSourceStructureChanged(KnownStructure? value) => UpdatePriceLabels();
+    partial void OnDestStructureChanged(KnownStructure? value) => UpdatePriceLabels();
+
+    private static string FormatPriceLabel(PriceCompareType type) => type switch
+    {
+        PriceCompareType.LowestSell  => "Lowest Sell",
+        PriceCompareType.HighestSell => "Highest Sell",
+        PriceCompareType.LowestBuy   => "Lowest Buy",
+        PriceCompareType.HighestBuy  => "Highest Buy",
+        _ => "Lowest Sell"
+    };
+
+    private void UpdatePriceLabels()
+    {
+        _sourcePriceType = SourceStructure?.SourceComparePrice ?? PriceCompareType.LowestSell;
+        _destPriceType = DestStructure?.DestComparePrice ?? PriceCompareType.LowestSell;
+
+        SourcePriceLabel = FormatPriceLabel(_sourcePriceType);
+        DestPriceLabel = FormatPriceLabel(_destPriceType);
+    }
+
     private void OnFiltersApplied()
     {
         SaveFilterSettings();
@@ -399,12 +441,28 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         {
             ProfitItemName = value.TypeName;
             ShowProfitDrawer = true;
+            UpdatePriceDetail(value);
             RecalculateProfit();
         }
         else
         {
             ShowProfitDrawer = false;
         }
+    }
+
+    private static string FormatPrice(double? price) =>
+        price.HasValue ? price.Value.ToString("N2") : "—";
+
+    private void UpdatePriceDetail(MarketComparisonRow row)
+    {
+        SourceMinSellText = FormatPrice(row.SourceMinSell);
+        SourceMaxSellText = FormatPrice(row.SourceMaxSell);
+        SourceMinBuyText = FormatPrice(row.SourceMinBuy);
+        SourceMaxBuyText = FormatPrice(row.SourceMaxBuy);
+        DestMinSellText = FormatPrice(row.DestMinSell);
+        DestMaxSellText = FormatPrice(row.DestMaxSell);
+        DestMinBuyText = FormatPrice(row.DestMinBuy);
+        DestMaxBuyText = FormatPrice(row.DestMaxBuy);
     }
 
     partial void OnProfitUnitsTextChanged(string value)
@@ -440,8 +498,8 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         var brokerPct = _preferencesService.Preferences.DefaultBrokerFeePercent / 100.0;
         var taxPct = _preferencesService.Preferences.DefaultSalesTaxPercent / 100.0;
 
-        var buyCost = (row.SourceBestSell ?? 0) * units;
-        var grossRevenue = (row.DestBestSell ?? 0) * units;
+        var buyCost = (row.GetSourcePrice(_sourcePriceType) ?? 0) * units;
+        var grossRevenue = (row.GetDestPrice(_destPriceType) ?? 0) * units;
 
         double transportCost = 0;
         TransportRateType? rateType = null;
@@ -488,13 +546,15 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             CargoWarningText = null;
         }
 
-        // Warn if units exceed available source/dest volume
-        SourceVolumeWarningText = units > row.SourceSellVolume
-            ? $"Source only has {row.SourceSellVolume:N0} units available"
+        // Warn if units exceed available source/dest volume (check appropriate volume for price type)
+        var sourceAvailVol = row.GetSourceVolume(_sourcePriceType);
+        SourceVolumeWarningText = units > sourceAvailVol
+            ? $"Source only has {sourceAvailVol:N0} units available"
             : null;
 
-        DestVolumeWarningText = units > row.DestSellVolume
-            ? $"Dest only has {row.DestSellVolume:N0} units listed"
+        var destAvailVol = row.GetDestVolume(_destPriceType);
+        DestVolumeWarningText = units > destAvailVol
+            ? $"Dest only has {destAvailVol:N0} units listed"
             : null;
 
         if (cargoM3 > 0)
@@ -551,8 +611,9 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
                 var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
                 row.TransportCost = transportCost;
                 row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
-                row.NetMarginPercent = row.NetMargin.HasValue && row.SourceBestSell is > 0
-                    ? row.NetMargin.Value / row.SourceBestSell.Value * 100.0
+                var srcPrice = row.GetSourcePrice(_sourcePriceType);
+                row.NetMarginPercent = row.NetMargin.HasValue && srcPrice is > 0
+                    ? row.NetMargin.Value / srcPrice.Value * 100.0
                     : null;
             }
             else
@@ -687,12 +748,17 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             _preferencesService.Preferences.LastCompareDestId = DestStructure.StructureId.Value;
             _preferencesService.Save();
 
+            // Resolve price types from per-structure settings
+            UpdatePriceLabels();
+
             var filters = _preferencesService.Preferences.ComparisonFilters;
             var excluded = _preferencesService.Preferences.ExcludedTypeIds;
 
             var dtos = await _repository.CompareStructuresAsync(
                 SourceStructure.StructureId.Value,
                 DestStructure.StructureId.Value,
+                sourceCol: KnownStructure.ToPriceColumn(_sourcePriceType, "s"),
+                destCol: KnownStructure.ToPriceColumn(_destPriceType, "d"),
                 minSellPrice: filters.MinSellPrice,
                 maxSellPrice: filters.MaxSellPrice,
                 minSellVolume: filters.MinSellVolume,
@@ -727,8 +793,9 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
                         var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
                         row.TransportCost = transportCost;
                         row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
-                        row.NetMarginPercent = row.NetMargin.HasValue && row.SourceBestSell is > 0
-                            ? row.NetMargin.Value / row.SourceBestSell.Value * 100.0
+                        var srcPrice = row.GetSourcePrice(_sourcePriceType);
+                        row.NetMarginPercent = row.NetMargin.HasValue && srcPrice is > 0
+                            ? row.NetMargin.Value / srcPrice.Value * 100.0
                             : null;
                     }
                 }

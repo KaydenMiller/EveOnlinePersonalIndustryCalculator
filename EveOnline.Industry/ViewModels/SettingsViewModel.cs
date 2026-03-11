@@ -125,6 +125,8 @@ public partial class SettingsViewModel : ViewModelBase
 
     public ObservableCollection<KnownStructure> Structures => _structureSettings.Structures;
     public IReadOnlyList<FactionTheme> AvailableThemes => ThemeService.Themes;
+    public static IReadOnlyList<PriceCompareType> PriceCompareTypes { get; } =
+        [PriceCompareType.LowestSell, PriceCompareType.HighestSell, PriceCompareType.LowestBuy, PriceCompareType.HighestBuy];
 
     public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, StructureMarketRepository? marketRepository = null)
     {
@@ -451,6 +453,11 @@ public partial class SettingsViewModel : ViewModelBase
         {
             RepairStatusMessage = $"Repair failed: {ex.Message}";
         }
+    }
+
+    public void SaveStructureComparePrice()
+    {
+        _structureSettings.SaveStructureComparePrice();
     }
 
     // Excluded items management (Phase 2D)

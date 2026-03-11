@@ -1,4 +1,5 @@
 using EveOnline.Industry.Infrastructure.Local.Persistance;
+using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -10,15 +11,19 @@ public class MarketComparisonRow
     public string IconUrl { get; }
     public double? Volume { get; }
 
-    // Source side
-    public double? SourceBestSell { get; }
-    public double? SourceBestBuy { get; }
+    // Source side — all 4 price aggregations
+    public double? SourceMinSell { get; }
+    public double? SourceMaxSell { get; }
+    public double? SourceMinBuy { get; }
+    public double? SourceMaxBuy { get; }
     public long SourceSellVolume { get; }
     public long SourceBuyVolume { get; }
 
-    // Destination side
-    public double? DestBestSell { get; }
-    public double? DestBestBuy { get; }
+    // Destination side — all 4 price aggregations
+    public double? DestMinSell { get; }
+    public double? DestMaxSell { get; }
+    public double? DestMinBuy { get; }
+    public double? DestMaxBuy { get; }
     public long DestSellVolume { get; }
     public long DestBuyVolume { get; }
 
@@ -53,29 +58,57 @@ public class MarketComparisonRow
             ? "Unknown"
             : dto.CategoryPath.Replace("|", " > ");
 
-        SourceBestSell = dto.SourceBestSell;
-        SourceBestBuy = dto.SourceBestBuy;
+        SourceMinSell = dto.SourceMinSell;
+        SourceMaxSell = dto.SourceMaxSell;
+        SourceMinBuy = dto.SourceMinBuy;
+        SourceMaxBuy = dto.SourceMaxBuy;
         SourceSellVolume = dto.SourceSellVolume;
         SourceBuyVolume = dto.SourceBuyVolume;
 
-        DestBestSell = dto.DestBestSell;
-        DestBestBuy = dto.DestBestBuy;
+        DestMinSell = dto.DestMinSell;
+        DestMaxSell = dto.DestMaxSell;
+        DestMinBuy = dto.DestMinBuy;
+        DestMaxBuy = dto.DestMaxBuy;
         DestSellVolume = dto.DestSellVolume;
         DestBuyVolume = dto.DestBuyVolume;
 
         Margin = dto.Margin;
         MarginPercent = dto.MarginPercent;
 
-        SellPriceDelta = (dto.DestBestSell.HasValue && dto.SourceBestSell.HasValue)
-            ? dto.DestBestSell.Value - dto.SourceBestSell.Value
+        SellPriceDelta = (dto.DestMinSell.HasValue && dto.SourceMinSell.HasValue)
+            ? dto.DestMinSell.Value - dto.SourceMinSell.Value
             : null;
 
-        SourceSpread = (dto.SourceBestSell.HasValue && dto.SourceBestBuy.HasValue && dto.SourceBestSell.Value > 0)
-            ? (dto.SourceBestSell.Value - dto.SourceBestBuy.Value) / dto.SourceBestSell.Value * 100.0
+        SourceSpread = (dto.SourceMinSell.HasValue && dto.SourceMaxBuy.HasValue && dto.SourceMinSell.Value > 0)
+            ? (dto.SourceMinSell.Value - dto.SourceMaxBuy.Value) / dto.SourceMinSell.Value * 100.0
             : null;
 
-        DestSpread = (dto.DestBestSell.HasValue && dto.DestBestBuy.HasValue && dto.DestBestSell.Value > 0)
-            ? (dto.DestBestSell.Value - dto.DestBestBuy.Value) / dto.DestBestSell.Value * 100.0
+        DestSpread = (dto.DestMinSell.HasValue && dto.DestMaxBuy.HasValue && dto.DestMinSell.Value > 0)
+            ? (dto.DestMinSell.Value - dto.DestMaxBuy.Value) / dto.DestMinSell.Value * 100.0
             : null;
     }
+
+    public double? GetSourcePrice(PriceCompareType type) => type switch
+    {
+        PriceCompareType.LowestSell  => SourceMinSell,
+        PriceCompareType.HighestSell => SourceMaxSell,
+        PriceCompareType.LowestBuy   => SourceMinBuy,
+        PriceCompareType.HighestBuy  => SourceMaxBuy,
+        _ => SourceMinSell
+    };
+
+    public double? GetDestPrice(PriceCompareType type) => type switch
+    {
+        PriceCompareType.LowestSell  => DestMinSell,
+        PriceCompareType.HighestSell => DestMaxSell,
+        PriceCompareType.LowestBuy   => DestMinBuy,
+        PriceCompareType.HighestBuy  => DestMaxBuy,
+        _ => DestMinSell
+    };
+
+    public long GetSourceVolume(PriceCompareType type) =>
+        KnownStructure.IsSellType(type) ? SourceSellVolume : SourceBuyVolume;
+
+    public long GetDestVolume(PriceCompareType type) =>
+        KnownStructure.IsSellType(type) ? DestSellVolume : DestBuyVolume;
 }

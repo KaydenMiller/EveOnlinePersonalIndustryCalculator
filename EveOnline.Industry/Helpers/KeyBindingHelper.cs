@@ -20,11 +20,11 @@ public static class KeyBindingHelper
     {
         yield return ("Item", row.TypeName);
         yield return ("Category", row.Category);
-        yield return ("Src Sell", row.SourceBestSell?.ToString("N2") ?? "");
-        yield return ("Src Buy", row.SourceBestBuy?.ToString("N2") ?? "");
+        yield return ("Src Min Sell", row.SourceMinSell?.ToString("N2") ?? "");
+        yield return ("Src Max Buy", row.SourceMaxBuy?.ToString("N2") ?? "");
         yield return ("Src Vol", row.SourceSellVolume.ToString());
-        yield return ("Dst Sell", row.DestBestSell?.ToString("N2") ?? "");
-        yield return ("Dst Buy", row.DestBestBuy?.ToString("N2") ?? "");
+        yield return ("Dst Min Sell", row.DestMinSell?.ToString("N2") ?? "");
+        yield return ("Dst Max Buy", row.DestMaxBuy?.ToString("N2") ?? "");
         yield return ("Dst Vol", row.DestSellVolume.ToString());
         yield return ("Vol m3", row.Volume?.ToString("N2") ?? "");
         yield return ("Margin", row.Margin?.ToString("N2") ?? "");

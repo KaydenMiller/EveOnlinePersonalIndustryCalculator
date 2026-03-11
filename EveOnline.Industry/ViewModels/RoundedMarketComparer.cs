@@ -68,14 +68,16 @@ public class RoundedMarketComparer : IComparer<MarketComparisonRow>
             "Margin" => row.Margin,
             "MarginPercent" => row.MarginPercent,
             "Volume" => row.Volume,
-            "SourceBestSell" => row.SourceBestSell,
-            "SourceBestBuy" => row.SourceBestBuy,
+            "SourceMinSell" => row.SourceMinSell,
+            "SourceMaxBuy" => row.SourceMaxBuy,
             "SourceSellVolume" => row.SourceSellVolume,
-            "DestBestSell" => row.DestBestSell,
-            "DestBestBuy" => row.DestBestBuy,
+            "DestMinSell" => row.DestMinSell,
+            "DestMaxBuy" => row.DestMaxBuy,
             "DestSellVolume" => row.DestSellVolume,
             "NetMargin" => row.NetMargin,
             "NetMarginPercent" => row.NetMarginPercent,
+            "SourceMds" => row.SourceMds,
+            "DestMds" => row.DestMds,
             _ => null
         };
 

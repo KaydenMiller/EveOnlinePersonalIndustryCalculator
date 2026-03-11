@@ -123,6 +123,8 @@ public class SavedStructure
     public string Name { get; set; } = "";
     public string LocationType { get; set; } = "PlayerStructure";
     public long RegionId { get; set; }
+    public string SourceComparePrice { get; set; } = "LowestSell";
+    public string DestComparePrice { get; set; } = "LowestSell";
 }
 
 public class SavedHaulingRoute

@@ -64,6 +64,8 @@ public class StructureMarketRepository
     public async Task<List<MarketComparisonDto>> CompareStructuresAsync(
         long sourceStructureId,
         long destStructureId,
+        string sourceCol = "s.MinSellPrice",
+        string destCol = "d.MinSellPrice",
         double? minSellPrice = null,
         double? maxSellPrice = null,
         long? minSellVolume = null,
@@ -83,11 +85,13 @@ public class StructureMarketRepository
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
 
-        var sql = new StringBuilder("""
+        var sql = new StringBuilder($"""
             WITH source_agg AS (
                 SELECT mi.TypeId, mi.TypeName, mi.category_path, mi.Volume,
-                    MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS BestSellPrice,
-                    MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS BestBuyPrice,
+                    MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS MinSellPrice,
+                    MAX(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS MaxSellPrice,
+                    MIN(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS MinBuyPrice,
+                    MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS MaxBuyPrice,
                     COALESCE(SUM(CASE WHEN o.IsBuyOrder = 0 THEN o.VolumeRemaining END), 0) AS SellVolume,
                     COALESCE(SUM(CASE WHEN o.IsBuyOrder = 1 THEN o.VolumeRemaining END), 0) AS BuyVolume
                 FROM market_items mi
@@ -97,8 +101,10 @@ public class StructureMarketRepository
             ),
             dest_agg AS (
                 SELECT mi.TypeId, mi.TypeName, mi.category_path,
-                    MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS BestSellPrice,
-                    MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS BestBuyPrice,
+                    MIN(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS MinSellPrice,
+                    MAX(CASE WHEN o.IsBuyOrder = 0 THEN o.Price END) AS MaxSellPrice,
+                    MIN(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS MinBuyPrice,
+                    MAX(CASE WHEN o.IsBuyOrder = 1 THEN o.Price END) AS MaxBuyPrice,
                     COALESCE(SUM(CASE WHEN o.IsBuyOrder = 0 THEN o.VolumeRemaining END), 0) AS SellVolume,
                     COALESCE(SUM(CASE WHEN o.IsBuyOrder = 1 THEN o.VolumeRemaining END), 0) AS BuyVolume
                 FROM market_items mi
@@ -107,13 +113,15 @@ public class StructureMarketRepository
                 GROUP BY mi.TypeId, mi.TypeName, mi.category_path
             )
             SELECT s.TypeId, s.TypeName, s.category_path AS CategoryPath, s.Volume,
-                s.BestSellPrice AS SourceBestSell, s.BestBuyPrice AS SourceBestBuy,
+                s.MinSellPrice AS SourceMinSell, s.MaxSellPrice AS SourceMaxSell,
+                s.MinBuyPrice AS SourceMinBuy, s.MaxBuyPrice AS SourceMaxBuy,
                 s.SellVolume AS SourceSellVolume, s.BuyVolume AS SourceBuyVolume,
-                d.BestSellPrice AS DestBestSell, d.BestBuyPrice AS DestBestBuy,
+                d.MinSellPrice AS DestMinSell, d.MaxSellPrice AS DestMaxSell,
+                d.MinBuyPrice AS DestMinBuy, d.MaxBuyPrice AS DestMaxBuy,
                 d.SellVolume AS DestSellVolume, d.BuyVolume AS DestBuyVolume,
-                (d.BestBuyPrice - s.BestSellPrice) AS Margin,
-                CASE WHEN s.BestSellPrice > 0
-                    THEN (d.BestBuyPrice - s.BestSellPrice) / s.BestSellPrice * 100.0
+                ({destCol} - {sourceCol}) AS Margin,
+                CASE WHEN {sourceCol} > 0
+                    THEN ({destCol} - {sourceCol}) / {sourceCol} * 100.0
                     ELSE NULL END AS MarginPercent
             FROM source_agg s
             INNER JOIN dest_agg d ON s.TypeId = d.TypeId
@@ -126,12 +134,12 @@ public class StructureMarketRepository
 
         if (minSellPrice.HasValue)
         {
-            sql.Append(" AND s.BestSellPrice >= @minSellPrice");
+            sql.Append($" AND {sourceCol} >= @minSellPrice");
             parameters.Add("minSellPrice", minSellPrice.Value);
         }
         if (maxSellPrice.HasValue)
         {
-            sql.Append(" AND s.BestSellPrice <= @maxSellPrice");
+            sql.Append($" AND {sourceCol} <= @maxSellPrice");
             parameters.Add("maxSellPrice", maxSellPrice.Value);
         }
         if (minSellVolume.HasValue)
@@ -156,22 +164,22 @@ public class StructureMarketRepository
         }
         if (minMargin.HasValue)
         {
-            sql.Append(" AND (d.BestBuyPrice - s.BestSellPrice) >= @minMargin");
+            sql.Append($" AND ({destCol} - {sourceCol}) >= @minMargin");
             parameters.Add("minMargin", minMargin.Value);
         }
         if (maxMargin.HasValue)
         {
-            sql.Append(" AND (d.BestBuyPrice - s.BestSellPrice) <= @maxMargin");
+            sql.Append($" AND ({destCol} - {sourceCol}) <= @maxMargin");
             parameters.Add("maxMargin", maxMargin.Value);
         }
         if (minMarginPercent.HasValue)
         {
-            sql.Append(" AND CASE WHEN s.BestSellPrice > 0 THEN (d.BestBuyPrice - s.BestSellPrice) / s.BestSellPrice * 100.0 ELSE NULL END >= @minMarginPct");
+            sql.Append($" AND CASE WHEN {sourceCol} > 0 THEN ({destCol} - {sourceCol}) / {sourceCol} * 100.0 ELSE NULL END >= @minMarginPct");
             parameters.Add("minMarginPct", minMarginPercent.Value);
         }
         if (maxMarginPercent.HasValue)
         {
-            sql.Append(" AND CASE WHEN s.BestSellPrice > 0 THEN (d.BestBuyPrice - s.BestSellPrice) / s.BestSellPrice * 100.0 ELSE NULL END <= @maxMarginPct");
+            sql.Append($" AND CASE WHEN {sourceCol} > 0 THEN ({destCol} - {sourceCol}) / {sourceCol} * 100.0 ELSE NULL END <= @maxMarginPct");
             parameters.Add("maxMarginPct", maxMarginPercent.Value);
         }
         if (minVolume.HasValue)
