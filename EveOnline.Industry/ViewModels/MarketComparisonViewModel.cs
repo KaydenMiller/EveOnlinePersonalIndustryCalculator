@@ -159,6 +159,16 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
     [ObservableProperty] private string? _destMinBuyText;
     [ObservableProperty] private string? _destMaxBuyText;
 
+    // Active price indicators
+    [ObservableProperty] private bool _isSourceMinSellActive;
+    [ObservableProperty] private bool _isSourceMaxSellActive;
+    [ObservableProperty] private bool _isSourceMinBuyActive;
+    [ObservableProperty] private bool _isSourceMaxBuyActive;
+    [ObservableProperty] private bool _isDestMinSellActive;
+    [ObservableProperty] private bool _isDestMaxSellActive;
+    [ObservableProperty] private bool _isDestMinBuyActive;
+    [ObservableProperty] private bool _isDestMaxBuyActive;
+
     // Search history (Phase 3E)
     public ObservableCollection<string> RecentSearches { get; } = new();
 
@@ -378,6 +388,16 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
         SourcePriceLabel = FormatPriceLabel(_sourcePriceType);
         DestPriceLabel = FormatPriceLabel(_destPriceType);
+
+        IsSourceMinSellActive = _sourcePriceType == PriceCompareType.LowestSell;
+        IsSourceMaxSellActive = _sourcePriceType == PriceCompareType.HighestSell;
+        IsSourceMinBuyActive  = _sourcePriceType == PriceCompareType.LowestBuy;
+        IsSourceMaxBuyActive  = _sourcePriceType == PriceCompareType.HighestBuy;
+
+        IsDestMinSellActive = _destPriceType == PriceCompareType.LowestSell;
+        IsDestMaxSellActive = _destPriceType == PriceCompareType.HighestSell;
+        IsDestMinBuyActive  = _destPriceType == PriceCompareType.LowestBuy;
+        IsDestMaxBuyActive  = _destPriceType == PriceCompareType.HighestBuy;
     }
 
     private void OnFiltersApplied()

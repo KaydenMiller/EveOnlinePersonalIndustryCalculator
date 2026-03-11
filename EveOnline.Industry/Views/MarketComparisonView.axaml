@@ -21,6 +21,10 @@
         <Style Selector="DataGridCell.right">
             <Setter Property="HorizontalContentAlignment" Value="Right"/>
         </Style>
+        <Style Selector="TextBlock.priceActive">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}"/>
+        </Style>
     </UserControl.Styles>
 
     <!-- Per-view KeyBindings -->
@@ -294,16 +298,40 @@
                                        IsVisible="{Binding Data.ShowCategoryColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="Item" Binding="{Binding TypeName}" Width="200"
                                        IsVisible="{Binding Data.ShowItemColumn, Source={StaticResource Proxy}}"/>
-                    <DataGridTextColumn Header="Src Sell" Binding="{Binding SourceMinSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}"/>
-                    <DataGridTextColumn Header="Src Buy" Binding="{Binding SourceMaxBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Binding="{Binding SourceMinSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceSellColumn, Source={StaticResource Proxy}}">
+                        <DataGridTextColumn.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="Src Sell" Classes.priceActive="{Binding Data.IsSourceMinSellActive, Source={StaticResource Proxy}}"/>
+                            </DataTemplate>
+                        </DataGridTextColumn.HeaderTemplate>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Binding="{Binding SourceMaxBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceBuyColumn, Source={StaticResource Proxy}}">
+                        <DataGridTextColumn.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="Src Buy" Classes.priceActive="{Binding Data.IsSourceMaxBuyActive, Source={StaticResource Proxy}}"/>
+                            </DataTemplate>
+                        </DataGridTextColumn.HeaderTemplate>
+                    </DataGridTextColumn>
                     <DataGridTextColumn Header="Src Vol" Binding="{Binding SourceSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                        CellStyleClasses="right" IsVisible="{Binding Data.ShowSourceVolumeColumn, Source={StaticResource Proxy}}"/>
-                    <DataGridTextColumn Header="Dst Sell" Binding="{Binding DestMinSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}"/>
-                    <DataGridTextColumn Header="Dst Buy" Binding="{Binding DestMaxBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
-                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}"/>
+                    <DataGridTextColumn Binding="{Binding DestMinSell, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestSellColumn, Source={StaticResource Proxy}}">
+                        <DataGridTextColumn.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="Dst Sell" Classes.priceActive="{Binding Data.IsDestMinSellActive, Source={StaticResource Proxy}}"/>
+                            </DataTemplate>
+                        </DataGridTextColumn.HeaderTemplate>
+                    </DataGridTextColumn>
+                    <DataGridTextColumn Binding="{Binding DestMaxBuy, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                       CellStyleClasses="right" IsVisible="{Binding Data.ShowDestBuyColumn, Source={StaticResource Proxy}}">
+                        <DataGridTextColumn.HeaderTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="Dst Buy" Classes.priceActive="{Binding Data.IsDestMaxBuyActive, Source={StaticResource Proxy}}"/>
+                            </DataTemplate>
+                        </DataGridTextColumn.HeaderTemplate>
+                    </DataGridTextColumn>
                     <DataGridTextColumn Header="Dst Vol" Binding="{Binding DestSellVolume, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="80"
                                        CellStyleClasses="right" IsVisible="{Binding Data.ShowDestVolumeColumn, Source={StaticResource Proxy}}"/>
                     <DataGridTextColumn Header="m&#xB3;" Binding="{Binding Volume, Converter={StaticResource IskFmt}, ConverterParameter=m3}" Width="80"
@@ -400,27 +428,35 @@
                         <!-- Sell Orders -->
                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Lowest Sell" FontSize="11" Opacity="0.7"/>
                         <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding SourceMinSellText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsSourceMinSellActive}"
                                    HorizontalAlignment="Right" Margin="0,0,8,0"/>
                         <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding DestMinSellText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsDestMinSellActive}"
                                    HorizontalAlignment="Right"/>
 
                         <TextBlock Grid.Row="2" Grid.Column="0" Text="Highest Sell" FontSize="11" Opacity="0.7"/>
                         <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SourceMaxSellText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsSourceMaxSellActive}"
                                    HorizontalAlignment="Right" Margin="0,0,8,0"/>
                         <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding DestMaxSellText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsDestMaxSellActive}"
                                    HorizontalAlignment="Right"/>
 
                         <!-- Buy Orders -->
                         <TextBlock Grid.Row="3" Grid.Column="0" Text="Lowest Buy" FontSize="11" Opacity="0.7" Margin="0,4,0,0"/>
                         <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding SourceMinBuyText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsSourceMinBuyActive}"
                                    HorizontalAlignment="Right" Margin="0,4,8,0"/>
                         <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding DestMinBuyText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsDestMinBuyActive}"
                                    HorizontalAlignment="Right" Margin="0,4,0,0"/>
 
                         <TextBlock Grid.Row="4" Grid.Column="0" Text="Highest Buy" FontSize="11" Opacity="0.7"/>
                         <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SourceMaxBuyText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsSourceMaxBuyActive}"
                                    HorizontalAlignment="Right" Margin="0,0,8,0"/>
                         <TextBlock Grid.Row="4" Grid.Column="2" Text="{Binding DestMaxBuyText}" FontSize="11"
+                                   Classes.priceActive="{Binding IsDestMaxBuyActive}"
                                    HorizontalAlignment="Right"/>
                     </Grid>
                     <Separator Margin="0,4"/>
