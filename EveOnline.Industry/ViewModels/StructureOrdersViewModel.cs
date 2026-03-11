@@ -331,15 +331,8 @@ public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
         BuyVolumeText = item.TotalBuyVolume.ToString("N0");
         VolumeM3Text = item.Volume?.ToString("N2") ?? "—";
 
-        if (item.BestSellPrice is > 0 && item.BestBuyPrice.HasValue)
-        {
-            var spread = (item.BestSellPrice.Value - item.BestBuyPrice.Value) / item.BestSellPrice.Value * 100.0;
-            SpreadText = $"{spread:N1}%";
-        }
-        else
-        {
-            SpreadText = "—";
-        }
+        var spread = TradingCalculations.CalculateSpread(item.BestSellPrice, item.BestBuyPrice);
+        SpreadText = spread.HasValue ? $"{spread.Value:N1}%" : "—";
     }
 
     private void ClearItemSummary()

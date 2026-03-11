@@ -16,7 +16,8 @@
       "WebFetch(domain:docs.esi.evetech.net)",
       "WebFetch(domain:forums.eveonline.com)",
       "WebFetch(domain:github.com)",
-      "Bash(dotnet ef migrations add:*)"
+      "Bash(dotnet ef migrations add:*)",
+      "Bash(dotnet test:*)"
     ]
   }
 }

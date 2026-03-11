@@ -515,11 +515,11 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         }
 
         var row = SelectedRow;
-        var brokerPct = _preferencesService.Preferences.DefaultBrokerFeePercent / 100.0;
-        var taxPct = _preferencesService.Preferences.DefaultSalesTaxPercent / 100.0;
+        var brokerPct = _preferencesService.Preferences.DefaultBrokerFeePercent;
+        var taxPct = _preferencesService.Preferences.DefaultSalesTaxPercent;
 
-        var buyCost = (row.GetSourcePrice(_sourcePriceType) ?? 0) * units;
-        var grossRevenue = (row.GetDestPrice(_destPriceType) ?? 0) * units;
+        var buyCost = TradingCalculations.CalculateBuyCost(row.GetSourcePrice(_sourcePriceType) ?? 0, units);
+        var grossRevenue = TradingCalculations.CalculateGrossRevenue(row.GetDestPrice(_destPriceType) ?? 0, units);
 
         double transportCost = 0;
         TransportRateType? rateType = null;
@@ -530,10 +530,10 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             rateType = result.RateType;
         }
 
-        var brokerFee = grossRevenue * brokerPct;
-        var salesTax = grossRevenue * taxPct;
+        var brokerFee = TradingCalculations.CalculateBrokerFee(grossRevenue, brokerPct);
+        var salesTax = TradingCalculations.CalculateSalesTax(grossRevenue, taxPct);
         var totalCost = buyCost + transportCost + brokerFee + salesTax;
-        var netProfit = grossRevenue - totalCost;
+        var netProfit = TradingCalculations.CalculateNetProfit(grossRevenue, totalCost);
         var cargoM3 = (row.Volume ?? 0) * units;
 
         TotalBuyCostText = buyCost.ToString("N0");
@@ -558,7 +558,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         if (SelectedHaulingRoute?.FullLoadCapacityM3 is > 0 && row.Volume is > 0
             && cargoM3 > SelectedHaulingRoute.FullLoadCapacityM3.Value)
         {
-            var maxUnits = (int)Math.Floor(SelectedHaulingRoute.FullLoadCapacityM3.Value / row.Volume.Value);
+            var maxUnits = TradingCalculations.CalculateMaxUnitsPerLoad(SelectedHaulingRoute.FullLoadCapacityM3.Value, row.Volume.Value);
             CargoWarningText = $"Exceeds max capacity ({SelectedHaulingRoute.FullLoadCapacityM3.Value:N0} m\u00b3). Max per load: {maxUnits:N0} units";
         }
         else
@@ -579,7 +579,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
         if (cargoM3 > 0)
         {
-            var iskPerM3 = netProfit / cargoM3;
+            var iskPerM3 = TradingCalculations.CalculateIskPerM3(netProfit, cargoM3);
             IskPerM3Text = $"{iskPerM3:N0} ISK/m³";
         }
         else
