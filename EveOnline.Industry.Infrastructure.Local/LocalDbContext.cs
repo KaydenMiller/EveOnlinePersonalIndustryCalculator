@@ -2,6 +2,7 @@
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Aggregates.Market;
 using EveOnline.Industry.Domain.Entities.Ids;
+using EveOnline.Industry.Infrastructure.Local.Persistance;
 using Microsoft.EntityFrameworkCore;
 
 namespace EveOnline.Industry.Infrastructure.Local;
@@ -13,6 +14,7 @@ public class LocalDbContext : DbContext
     public DbSet<StructureMarket> StructureMarkets { get; set; }
     public DbSet<MarketItem> MarketItems { get; set; }
     public DbSet<OrderInfo> OrderInfos { get; set; }
+    public DbSet<MarketHistoryEntry> MarketHistory { get; set; }
 
     public LocalDbContext()
     {
@@ -148,6 +150,19 @@ public class LocalDbContext : DbContext
             // Covering index for aggregate queries: lets SQLite answer MIN/MAX/SUM
             // on Price and VolumeRemaining entirely from the index
             e.HasIndex(x => new { x.MarketItemId, x.IsBuyOrder, x.Price, x.VolumeRemaining });
+        });
+
+        builder.Entity<MarketHistoryEntry>(e =>
+        {
+            e.ToTable("market_history");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+
+            // Unique constraint: one entry per (region, type, date)
+            e.HasIndex(x => new { x.RegionId, x.TypeId, x.EntryDate }).IsUnique();
+
+            // Lookup index for querying recent history
+            e.HasIndex(x => new { x.RegionId, x.TypeId });
         });
     }
 }

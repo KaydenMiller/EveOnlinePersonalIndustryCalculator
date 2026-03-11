@@ -1,4 +1,4 @@
-﻿using System.Net;
+using System.Net;
 using Flurl.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http.Resilience;
@@ -10,7 +10,7 @@ namespace EveOnline.Esi.Client;
 public static class EsiClientResilienceExtensions
 {
     private const int MaxConcurrentConnections = 10;
-    
+
     public static IHttpClientBuilder AddEsiResilience(this IHttpClientBuilder builder)
     {
         builder.AddResilienceHandler("esi-resilience", (handler) =>
@@ -21,12 +21,46 @@ public static class EsiClientResilienceExtensions
                 UseJitter = true, // Adds random jitter to the delay
                 MaxRetryAttempts = 3,
                 Delay = TimeSpan.FromSeconds(3),
+                ShouldHandle = static args =>
+                {
+                    var response = args.Outcome.Result;
+                    if (response is null)
+                        return ValueTask.FromResult(args.Outcome.Exception is not null);
+
+                    // Retry on 429 (token-based rate limit), 5xx, and 408
+                    return ValueTask.FromResult(
+                        response.StatusCode == HttpStatusCode.TooManyRequests ||
+                        response.StatusCode == HttpStatusCode.RequestTimeout ||
+                        (int)response.StatusCode >= 500);
+                },
+                DelayGenerator = static args =>
+                {
+                    var response = args.Outcome.Result;
+                    if (response is null)
+                        return ValueTask.FromResult<TimeSpan?>(null); // use default backoff
+
+                    // Honor Retry-After header from ESI 429 responses
+                    if (response.StatusCode == HttpStatusCode.TooManyRequests &&
+                        response.Headers.RetryAfter is not null)
+                    {
+                        if (response.Headers.RetryAfter.Delta.HasValue)
+                        {
+                            // Add 1 second buffer to the server-specified delay
+                            return ValueTask.FromResult<TimeSpan?>(
+                                response.Headers.RetryAfter.Delta.Value + TimeSpan.FromSeconds(1));
+                        }
+                    }
+
+                    return ValueTask.FromResult<TimeSpan?>(null); // use default exponential backoff
+                },
                 OnRetry = (args) =>
                 {
                     var logger = args.Context.Properties.GetLogger();
-                    logger.LogWarning("Retrying Request {Method} {Request}",
+                    logger.LogWarning("Retrying Request {Method} {Request} (attempt {Attempt}, delay {Delay}s)",
                         args.Outcome.Result?.RequestMessage?.Method.Method,
-                        args.Outcome.Result?.RequestMessage?.RequestUri);
+                        args.Outcome.Result?.RequestMessage?.RequestUri,
+                        args.AttemptNumber + 1,
+                        args.RetryDelay.TotalSeconds);
                     return ValueTask.CompletedTask;
                 },
             };
@@ -44,16 +78,18 @@ public static class EsiClientResilienceExtensions
                     if (response is null)
                         return ValueTask.FromResult(false);
 
-                    if (IsErrorLimitReached(response))
+                    if (IsRateLimited(response))
                         return ValueTask.FromResult(true);
 
                     return ValueTask.FromResult(false);
                 },
-                BreakDurationGenerator = static args => new ValueTask<TimeSpan>(TimeSpan.FromMinutes(args.FailureCount)),
+                BreakDurationGenerator = static args =>
+                    new ValueTask<TimeSpan>(TimeSpan.FromMinutes(args.FailureCount)),
                 OnOpened = (args) =>
                 {
                     var logger = args.Context.Properties.GetLogger();
-                    logger.LogWarning("Circuit Breaker Triggered");
+                    logger.LogWarning("Circuit Breaker Triggered (break duration: {Duration}s)",
+                        args.BreakDuration.TotalSeconds);
                     return ValueTask.CompletedTask;
                 },
                 OnClosed = (args) =>
@@ -63,7 +99,7 @@ public static class EsiClientResilienceExtensions
                     return ValueTask.CompletedTask;
                 },
             };
-            
+
             handler.AddConcurrencyLimiter(MaxConcurrentConnections);
             handler.AddCircuitBreaker(exceededAllowedErrorsCircuitBreaker);
             handler.AddRetry(retryStrategy);
@@ -72,20 +108,23 @@ public static class EsiClientResilienceExtensions
         return builder;
     }
 
-    private static bool IsErrorLimitReached(HttpResponseMessage response)
+    /// <summary>
+    /// Detects both legacy (420 + X-ESI-Error-Limited) and new (429) rate limiting.
+    /// </summary>
+    private static bool IsRateLimited(HttpResponseMessage response)
     {
+        // New token-based rate limiting (HTTP 429)
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return true;
+
+        // Legacy ESI error rate limiting (HTTP 420)
         if ((int)response.StatusCode == 420)
-        {
-            // The CCP ESI api uses 420 as the rate limiting error and the standard status codes for .net don't contain that value
             return true;
-        }
-        
+
+        // Deprecated header-based detection
         if (response.Headers.Select(x => x.Key).Contains(EsiConstants.ErrorLimitedHeader))
-        {
-            // We have hit the max error limit by seeing the Deprecated Error Limited header
             return true;
-        }
-        
+
         return false;
     }
 }

@@ -31,7 +31,7 @@ public class KnownStructure
     public StructureId StructureId { get; }
     public string Name { get; }
     public MarketLocationType LocationType { get; }
-    public RegionId RegionId { get; }
+    public RegionId RegionId { get; set; }
 
     /// <summary>Which price to use when this structure is in the Source position.</summary>
     public PriceCompareType SourceComparePrice { get; set; }
@@ -106,9 +106,10 @@ public class StructureSettingsService
                 var structureId = new StructureId(s.StructureId);
                 Enum.TryParse<PriceCompareType>(s.SourceComparePrice, out var srcPrice);
                 Enum.TryParse<PriceCompareType>(s.DestComparePrice, out var dstPrice);
+                var regionId = new RegionId(s.RegionId);
                 var structure = s.LocationType == nameof(MarketLocationType.NpcStation)
-                    ? new KnownStructure(structureId, s.Name, new RegionId(s.RegionId), srcPrice, dstPrice)
-                    : new KnownStructure(structureId, s.Name, srcPrice, dstPrice);
+                    ? new KnownStructure(structureId, s.Name, regionId, srcPrice, dstPrice)
+                    : new KnownStructure(structureId, s.Name, srcPrice, dstPrice) { RegionId = regionId };
                 Structures.Add(structure);
             }
         }

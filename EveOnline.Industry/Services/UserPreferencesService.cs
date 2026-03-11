@@ -97,6 +97,9 @@ public class UserPreferences
 
     // Persisted DataGrid column order (key = grid key, value = column keys in display order)
     public Dictionary<string, List<string>> ColumnOrder { get; set; } = new();
+
+    // Trade Advisor
+    public TradeAdvisorSettings TradeAdvisor { get; set; } = new();
 }
 
 public class ComparisonHistoryEntry
@@ -136,6 +139,14 @@ public class SavedHaulingRoute
     public double PerM3Rate { get; set; }
     public double? FullLoadRate { get; set; }
     public double? FullLoadCapacityM3 { get; set; }
+}
+
+public class TradeAdvisorSettings
+{
+    public double? MaxBudget { get; set; }
+    public int ResultCount { get; set; } = 10;
+    public string RankBy { get; set; } = "NetProfit";
+    public string Mode { get; set; } = "SingleItem";
 }
 
 public class UserPreferencesService

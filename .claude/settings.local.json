@@ -9,7 +9,14 @@
       "WebFetch(domain:www.imperialtranscontinentallogistics.com)",
       "WebFetch(domain:www.nngroup.com)",
       "WebFetch(domain:www.fuzzwork.co.uk)",
-      "WebFetch(domain:docs.avaloniaui.net)"
+      "WebFetch(domain:docs.avaloniaui.net)",
+      "WebFetch(domain:developers.eveonline.com)",
+      "WebFetch(domain:esi.evetech.net)",
+      "Bash(find:*)",
+      "WebFetch(domain:docs.esi.evetech.net)",
+      "WebFetch(domain:forums.eveonline.com)",
+      "WebFetch(domain:github.com)",
+      "Bash(dotnet ef migrations add:*)"
     ]
   }
 }

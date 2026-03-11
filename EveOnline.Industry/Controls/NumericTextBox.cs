@@ -30,6 +30,7 @@ public class NumericTextBox : TextBox
     }
 
     private bool _isFormatting;
+    private bool _isInTextInput;
 
     protected override void OnTextInput(TextInputEventArgs e)
     {
@@ -48,9 +49,13 @@ public class NumericTextBox : TextBox
             return;
         }
 
+        // Suppress FormatText during base call — the base class may overwrite
+        // our changes before it finishes updating its internal state.
+        _isInTextInput = true;
         base.OnTextInput(e);
+        _isInTextInput = false;
 
-        // After text is updated, reformat
+        // Now reformat after the base class is done
         FormatText();
     }
 
@@ -105,7 +110,7 @@ public class NumericTextBox : TextBox
     {
         base.OnPropertyChanged(change);
 
-        if (change.Property == TextProperty && !_isFormatting)
+        if (change.Property == TextProperty && !_isFormatting && !_isInTextInput)
         {
             // When Text is set externally (e.g. from binding), format it
             FormatText();

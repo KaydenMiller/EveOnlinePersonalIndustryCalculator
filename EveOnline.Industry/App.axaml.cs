@@ -97,6 +97,7 @@ public partial class App : Application
         services.AddSingleton<HaulingRateService>(sp =>
             new HaulingRateService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<StructureMarketRepository>();
+        services.AddSingleton<MarketHistoryRepository>();
         services.AddSingleton<MarketSyncService>();
         services.AddHttpClient("sde", client =>
         {

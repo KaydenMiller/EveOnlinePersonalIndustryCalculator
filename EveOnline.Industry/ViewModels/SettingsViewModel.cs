@@ -322,12 +322,33 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void AddFromSearch()
+    private async Task AddFromSearch()
     {
         if (SelectedSearchResult is null) return;
 
         var structureId = new StructureId(SelectedSearchResult.Id);
-        _structureSettings.AddStructure(structureId, SelectedSearchResult.Name);
+        var name = SelectedSearchResult.Name;
+
+        // Try to resolve the region (structure info is cached from the search)
+        RegionId? regionId = null;
+        if (_esi is not null && _sdeDb is not null)
+        {
+            try
+            {
+                var info = await _esi.Universe.GetStructureInfoAsync(structureId);
+                var systemId = (int)info.SolarSystemId;
+                var system = await Task.Run(() =>
+                    _sdeDb.MapSolarSystems.FirstOrDefault(s => s.SolarSystemId == systemId));
+                if (system?.RegionId is not null)
+                    regionId = new RegionId(system.RegionId.Value);
+            }
+            catch { /* Non-critical — add without region */ }
+        }
+
+        if (regionId is not null)
+            _structureSettings.AddStructure(structureId, name, regionId.Value);
+        else
+            _structureSettings.AddStructure(structureId, name);
 
         SearchResults.Remove(SelectedSearchResult);
         SelectedSearchResult = null;

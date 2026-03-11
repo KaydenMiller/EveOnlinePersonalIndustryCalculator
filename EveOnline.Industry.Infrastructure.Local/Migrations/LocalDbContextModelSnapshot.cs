@@ -225,6 +225,51 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("structure_markets", (string)null);
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Infrastructure.Local.Persistance.MarketHistoryEntry", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Average")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("EntryDate")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("FetchedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Highest")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Lowest")
+                        .HasColumnType("REAL");
+
+                    b.Property<long>("OrderCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("RegionId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("TypeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Volume")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RegionId", "TypeId");
+
+                    b.HasIndex("RegionId", "TypeId", "EntryDate")
+                        .IsUnique();
+
+                    b.ToTable("market_history", (string)null);
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.AuthToken", b =>
                 {
                     b.HasOne("EveOnline.Industry.Domain.Aggregates.Character", "Character")

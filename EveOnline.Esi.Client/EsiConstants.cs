@@ -23,6 +23,12 @@ public static class EsiConstants
     /// </summary>
     public const int MaxAllowedErrorLimit = 100;
 
+    // New token-based rate limiting headers (rolling out per endpoint group)
+    public const string RateLimitGroupHeader = "X-Ratelimit-Group";
+    public const string RateLimitLimitHeader = "X-Ratelimit-Limit";
+    public const string RateLimitRemainingHeader = "X-Ratelimit-Remaining";
+    public const string RateLimitUsedHeader = "X-Ratelimit-Used";
+
     /// <summary>
     /// Represents when the resource cache in ESI should expire,
     /// that is when updated data should be available. You should not update before that.

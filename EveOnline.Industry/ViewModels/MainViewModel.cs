@@ -74,6 +74,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly SdeUpdateService? _sdeUpdateService;
     private readonly HaulingRateService? _haulingRateService;
     private readonly ClipboardService? _clipboardService;
+    private readonly MarketHistoryRepository? _marketHistoryRepository;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
@@ -109,7 +110,8 @@ public partial class MainViewModel : ViewModelBase
         SdeUpdateService sdeUpdateService,
         HaulingRateService haulingRateService,
         ClipboardService clipboardService,
-        WatchlistService watchlistService)
+        WatchlistService watchlistService,
+        MarketHistoryRepository marketHistoryRepository)
     {
         _esi = esi;
         _authentication = authentication;
@@ -122,9 +124,10 @@ public partial class MainViewModel : ViewModelBase
         _sdeUpdateService = sdeUpdateService;
         _haulingRateService = haulingRateService;
         _clipboardService = clipboardService;
+        _marketHistoryRepository = marketHistoryRepository;
         WatchlistService = watchlistService;
         InitializeNavigation();
-        _ = TryRestoreSession();
+        _ = TryRestoreSessionAndResolve();
         _ = LoadLastSyncTime();
         _ = ResolveUnknownTypes();
         StartStatusTimer();
@@ -191,6 +194,40 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    private async Task ResolveUnknownStructureRegions()
+    {
+        if (_esi is null || _sdeDb is null) return;
+
+        var unresolved = _structureSettings.Structures
+            .Where(s => s.RegionId.Value == 0)
+            .ToList();
+        if (unresolved.Count == 0) return;
+
+        var changed = false;
+        foreach (var structure in unresolved)
+        {
+            try
+            {
+                var info = await _esi.Universe.GetStructureInfoAsync(structure.StructureId);
+                var systemId = (int)info.SolarSystemId;
+                var system = await Task.Run(() =>
+                    _sdeDb.MapSolarSystems.FirstOrDefault(s => s.SolarSystemId == systemId));
+                if (system?.RegionId is not null)
+                {
+                    structure.RegionId = new RegionId(system.RegionId.Value);
+                    changed = true;
+                }
+            }
+            catch
+            {
+                // Non-critical — will retry on next startup
+            }
+        }
+
+        if (changed)
+            _structureSettings.SaveStructureComparePrice(); // persists all structure data
+    }
+
     private async Task LoadLastSyncTime()
     {
         if (_marketRepository is null) return;
@@ -234,6 +271,13 @@ public partial class MainViewModel : ViewModelBase
         {
             LastSyncedText = $"Synced {local:MMM d, HH:mm}";
         }
+    }
+
+    private async Task TryRestoreSessionAndResolve()
+    {
+        await TryRestoreSession();
+        if (IsAuthenticated)
+            await ResolveUnknownStructureRegions();
     }
 
     private async Task TryRestoreSession()
@@ -294,6 +338,15 @@ public partial class MainViewModel : ViewModelBase
             Factory = () => _preferencesService is not null && _marketRepository is not null
                 ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketSyncService, _esi, _clipboardService, WatchlistService)
                 : new MarketComparisonViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Trade Advisor",
+            RequiresAuthentication = true,
+            Factory = () => _preferencesService is not null && _marketRepository is not null
+                ? new TradeAdvisorViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketHistoryRepository, _esi, _clipboardService, WatchlistService)
+                : new TradeAdvisorViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
         });
 
         _allNavigationItems.Add(new NavigationItem

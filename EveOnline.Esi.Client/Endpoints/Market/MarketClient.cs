@@ -278,7 +278,7 @@ public class MarketClient : EsiClientBase
 
     /// <summary>
     /// Return a list of historical market statistics for the specified type in a region.
-    /// 
+    ///
     /// This route expires daily at 11:05 UTC
     /// </summary>
     public async Task<IEnumerable<HistoricalMarketStatistic>> ListHistoricalMarketStatisticsInRegion(RegionId regionId, TypeId typeId)
@@ -291,14 +291,21 @@ public class MarketClient : EsiClientBase
         var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
         {
             span.SetCacheKey(cacheKey);
-            var result = await Client
+
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+
+            var response = await Client
                 .Request()
                 .AppendPathSegment("markets")
                 .AppendPathSegment(regionId)
                 .AppendPathSegment("history")
                 .AppendQueryParam("type_id", typeId)
-                .GetJsonAsync<IEnumerable<HistoricalMarketStatistic>>(cancellationToken: token);
-            
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            LogRateLimitHeaders(response);
+            var result = await response.GetJsonAsync<IEnumerable<HistoricalMarketStatistic>>();
+
             return result ?? [];
         }, new HybridCacheEntryOptions()
         {
@@ -409,10 +416,17 @@ public class MarketClient : EsiClientBase
 
     private void LogRateLimitHeaders(IFlurlResponse response)
     {
+        // Legacy error rate limiting
         if (response.Headers.TryGetFirst(EsiConstants.ErrorLimitRemainingHeader, out var remaining))
             Logger.LogInformation("ESI error limit remaining: {Remaining}", remaining);
         if (response.Headers.TryGetFirst(EsiConstants.ErrorLimitResetHeader, out var reset))
             Logger.LogDebug("ESI error limit resets in {Reset}s", reset);
+
+        // New token-based rate limiting
+        if (response.Headers.TryGetFirst(EsiConstants.RateLimitRemainingHeader, out var tokenRemaining))
+            Logger.LogDebug("ESI rate limit remaining: {Remaining} (group: {Group})",
+                tokenRemaining,
+                response.Headers.TryGetFirst(EsiConstants.RateLimitGroupHeader, out var group) ? group : "unknown");
     }
 
     private static int ParseTotalPages(IFlurlResponse response)
