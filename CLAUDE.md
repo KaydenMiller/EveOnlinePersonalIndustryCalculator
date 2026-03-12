@@ -14,6 +14,13 @@ A cross-platform desktop application for EVE Online industry and market analysis
 - **Polly** — resilience (retry, circuit breaker, concurrency limiter)
 - **Serilog** — logging to console
 - **Central Package Management** — all versions in `Directory.Packages.props`
+- **TUnit** - Unit testing package
+
+## Unit tests
+Every new feature should include unit tests to cover the core functionailty of that feature. The tests should be comprehensive 
+but should cover the behavior of the feature more than they should worry about test "coverage".
+
+We use TUnit for our tests.
 
 ## Solution Structure
 

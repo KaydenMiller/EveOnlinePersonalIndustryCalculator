@@ -98,6 +98,15 @@ public class UserPreferences
     // Persisted DataGrid column order (key = grid key, value = column keys in display order)
     public Dictionary<string, List<string>> ColumnOrder { get; set; } = new();
 
+    // View state persistence (Session vs Persistent)
+    public bool PersistViewSelections { get; set; }
+
+    // Price History last selection (persisted when PersistViewSelections is true)
+    public long? LastPriceHistoryTypeId { get; set; }
+    public string? LastPriceHistoryTypeName { get; set; }
+    public long? LastPriceHistoryStructureId { get; set; }
+    public int? LastPriceHistoryDays { get; set; }
+
     // Trade Advisor
     public TradeAdvisorSettings TradeAdvisor { get; set; } = new();
 }

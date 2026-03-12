@@ -11,3 +11,5 @@ You can find information about how the SDE works here https://www.fuzzwork.co.uk
 ### MARKET API
 The `market-order` group is rate limited. Anything under `/markets/{region_id}/orders` is affected. Read this blog post for extended details
 https://developers.eveonline.com/blog/market-orders-rate-limit-rolls-out-on-february-24-2026. 
+
+## NAT Hairpinning

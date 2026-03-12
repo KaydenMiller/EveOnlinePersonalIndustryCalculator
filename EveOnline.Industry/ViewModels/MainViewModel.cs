@@ -335,6 +335,7 @@ public partial class MainViewModel : ViewModelBase
         {
             Label = "Market Compare",
             RequiresAuthentication = true,
+            CacheInstance = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
                 ? new MarketComparisonViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketSyncService, _esi, _clipboardService, WatchlistService)
                 : new MarketComparisonViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
@@ -347,6 +348,20 @@ public partial class MainViewModel : ViewModelBase
             Factory = () => _preferencesService is not null && _marketRepository is not null
                 ? new TradeAdvisorViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketHistoryRepository, _esi, _clipboardService, WatchlistService)
                 : new TradeAdvisorViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Price History",
+            RequiresAuthentication = true,
+            CacheInstance = true,
+            Factory = () => new PriceHistoryViewModel(
+                _structureSettings,
+                _marketHistoryRepository!,
+                _marketRepository,
+                _preferencesService,
+                _esi,
+                _sdeDb)
         });
 
         _allNavigationItems.Add(new NavigationItem
@@ -393,7 +408,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (value is not null)
         {
-            CurrentView = value.Factory();
+            CurrentView = value.GetOrCreateInstance();
             StatusMessage = value.Label;
             UpdateViewStatus();
         }
@@ -454,6 +469,10 @@ public partial class MainViewModel : ViewModelBase
             CharacterName = "";
             CharacterPortraitUrl = null;
             IsAuthenticated = false;
+
+            // Clear cached VM instances so stale state doesn't persist across logins
+            foreach (var item in _allNavigationItems)
+                item.ClearCache();
             StatusMessage = "Ready";
         }
         catch (Exception ex)

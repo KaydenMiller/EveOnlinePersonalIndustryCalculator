@@ -170,4 +170,29 @@ public class MarketHistoryRepository : IMarketHistoryRepository
         // Return types not in the fresh set
         return typeIds.Where(id => !freshTypes.Contains(id)).ToList();
     }
+
+    /// <summary>
+    /// Returns the raw market history entries for a specific (region, type) pair
+    /// over the last N days, ordered by date ascending.
+    /// </summary>
+    public async Task<List<MarketHistoryEntry>> GetHistoryForTypeAsync(long regionId, long typeId, int days = 90)
+    {
+        using var connection = new SqliteConnection(_readConnectionString);
+        await connection.OpenAsync();
+        SqlitePragmas.ApplyLocalDbPragmas(connection);
+
+        var cutoffDate = DateTimeOffset.UtcNow.AddDays(-days).ToString("yyyy-MM-dd");
+
+        var sql = """
+            SELECT Id, RegionId, TypeId, EntryDate, Average, Highest, Lowest, OrderCount, Volume, FetchedAt
+            FROM market_history
+            WHERE RegionId = @regionId
+              AND TypeId = @typeId
+              AND EntryDate >= @cutoffDate
+            ORDER BY EntryDate ASC
+            """;
+
+        var rows = await connection.QueryAsync<MarketHistoryEntry>(sql, new { regionId, typeId, cutoffDate });
+        return rows.ToList();
+    }
 }

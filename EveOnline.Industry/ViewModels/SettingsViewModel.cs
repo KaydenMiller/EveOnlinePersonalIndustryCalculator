@@ -85,6 +85,10 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool _showSdeProgress;
 
+    // View state persistence
+    [ObservableProperty]
+    private bool _persistViewSelections;
+
     // Display preferences
     [ObservableProperty]
     private bool _useAccountingNegatives;
@@ -138,6 +142,7 @@ public partial class SettingsViewModel : ViewModelBase
         _marketRepository = marketRepository;
         _selectedTheme = themeService.SelectedTheme;
         _defaultStructure = structureSettings.DefaultStructure;
+        _persistViewSelections = preferencesService.Preferences.PersistViewSelections;
         _useAccountingNegatives = preferencesService.Preferences.UseAccountingNegatives;
         _selectedColorPalette = preferencesService.Preferences.NegativeColorPalette;
         _brokerFeeText = preferencesService.Preferences.DefaultBrokerFeePercent.ToString(CultureInfo.InvariantCulture);
@@ -150,6 +155,12 @@ public partial class SettingsViewModel : ViewModelBase
     {
         _esi = esi;
         _characterId = characterId;
+    }
+
+    partial void OnPersistViewSelectionsChanged(bool value)
+    {
+        _preferencesService.Preferences.PersistViewSelections = value;
+        _preferencesService.Save();
     }
 
     partial void OnSelectedThemeChanged(FactionTheme value)

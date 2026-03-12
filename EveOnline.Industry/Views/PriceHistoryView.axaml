@@ -1,0 +1,167 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
+             xmlns:ail="using:AsyncImageLoader"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
+             x:Class="EveOnline.Industry.Views.PriceHistoryView"
+             x:DataType="vm:PriceHistoryViewModel">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Header Bar -->
+        <Border Grid.Row="0" Padding="16,12" Background="{DynamicResource SystemAltMediumHighColor}">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+
+                <!-- Toggle Market Browser Button -->
+                <Button Grid.Column="0"
+                        Content="{Binding BrowserToggleText}"
+                        Command="{Binding ToggleBrowserCommand}"
+                        FontSize="11" Padding="8,4"
+                        VerticalAlignment="Center"/>
+
+                <!-- Structure Selector -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
+                            VerticalAlignment="Center" Margin="16,0,0,0">
+                    <TextBlock Text="Region:" VerticalAlignment="Center" Opacity="0.7"/>
+                    <ComboBox ItemsSource="{Binding Structures}"
+                              SelectedItem="{Binding SelectedStructure}"
+                              MinWidth="200">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:KnownStructure">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <!-- Days Selector -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <TextBlock Text="Period:" VerticalAlignment="Center" Opacity="0.7"/>
+                    <ComboBox ItemsSource="{Binding DayOptions}"
+                              SelectedItem="{Binding SelectedDays}"
+                              MinWidth="80">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat='{}{0}d'}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+
+                <!-- Loading Indicator -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8"
+                            VerticalAlignment="Center" Margin="16,0,0,0"
+                            IsVisible="{Binding IsLoading}">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="4"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Main Content: Browser + Chart -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*">
+
+            <!-- Left Panel: Market Browser (collapsible) -->
+            <Grid Grid.Column="0"
+                  Width="300"
+                  RowDefinitions="Auto,*"
+                  IsVisible="{Binding ShowBrowser}">
+
+                <!-- Search Box -->
+                <TextBox Grid.Row="0"
+                         Text="{Binding SearchText, Mode=TwoWay}"
+                         Watermark="Search items..."
+                         Margin="4,4,4,4"/>
+
+                <!-- Category TreeView -->
+                <TreeView Grid.Row="1"
+                          x:Name="CategoryTree"
+                          x:CompileBindings="False"
+                          ItemsSource="{Binding CategoryNodes}"
+                          SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                          IsVisible="{Binding HasItems}">
+                    <TreeView.Styles>
+                        <Style Selector="TreeViewItem" x:DataType="vm:MarketCategoryNode">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneTime}"/>
+                        </Style>
+                    </TreeView.Styles>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="vm:MarketCategoryNode" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Image Width="20" Height="20"
+                                       ail:ImageLoader.Source="{Binding IconUrl}"
+                                       IsVisible="{Binding IconUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                <TextBlock Text="{Binding Name}"/>
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+
+                <!-- No data placeholder -->
+                <TextBlock Grid.Row="1"
+                           Text="Sync market data to browse items"
+                           IsVisible="{Binding !HasItems}"
+                           TextWrapping="Wrap"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center"
+                           Opacity="0.6"
+                           Margin="16"/>
+            </Grid>
+
+            <!-- Splitter (only visible when browser is open) -->
+            <GridSplitter Grid.Column="1"
+                          Width="8"
+                          ResizeDirection="Columns"
+                          Background="Transparent"
+                          IsVisible="{Binding ShowBrowser}"/>
+
+            <!-- Right Panel: Charts -->
+            <Grid Grid.Column="2" RowDefinitions="Auto,3*,Auto,*">
+
+                <!-- Item Header (shown when item selected) -->
+                <Border Grid.Row="0" Padding="16,8"
+                        IsVisible="{Binding SelectedItemName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Image Width="48" Height="48"
+                               ail:ImageLoader.Source="{Binding SelectedItemIconUrl}"/>
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{Binding SelectedItemName}"
+                                       FontSize="18" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding PriceStatsText}"
+                                       FontSize="12" Opacity="0.7"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Candlestick Chart -->
+                <lvc:CartesianChart Grid.Row="1"
+                                    Series="{Binding CandlestickSeries}"
+                                    XAxes="{Binding PriceXAxes}"
+                                    YAxes="{Binding PriceYAxes}"
+                                    ZoomMode="X"
+                                    Margin="8,0,8,0"
+                                    TooltipPosition="Top"/>
+
+                <!-- Volume Stats -->
+                <Border Grid.Row="2" Padding="16,4"
+                        IsVisible="{Binding SelectedItemName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding VolumeStatsText}"
+                               FontSize="12" Opacity="0.7"/>
+                </Border>
+
+                <!-- Volume Chart -->
+                <lvc:CartesianChart Grid.Row="3"
+                                    Series="{Binding VolumeSeries}"
+                                    XAxes="{Binding VolumeXAxes}"
+                                    YAxes="{Binding VolumeYAxes}"
+                                    Margin="8,0,8,0"
+                                    TooltipPosition="Top"/>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

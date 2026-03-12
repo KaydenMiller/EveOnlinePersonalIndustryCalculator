@@ -180,6 +180,11 @@
                         </Button.Flyout>
                     </Button>
 
+                    <Button Content="Profit"
+                            Command="{Binding ToggleProfitDrawerCommand}"
+                            VerticalAlignment="Bottom"
+                            ToolTip.Tip="Toggle profit calculator panel"/>
+
                     <ProgressBar IsIndeterminate="True"
                                  IsVisible="{Binding IsLoading}"
                                  Width="120"
@@ -410,8 +415,18 @@
                 Padding="12">
             <ScrollViewer>
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Profit Calculator"
-                               FontWeight="Bold" FontSize="14"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Profit Calculator"
+                                   FontWeight="Bold" FontSize="14"
+                                   VerticalAlignment="Center"/>
+                        <Button Grid.Column="1"
+                                Content="&#xE894;"
+                                FontFamily="{StaticResource SymbolThemeFontFamily}"
+                                FontSize="12"
+                                Padding="4"
+                                Command="{Binding ToggleProfitDrawerCommand}"
+                                ToolTip.Tip="Hide profit calculator"/>
+                    </Grid>
                     <TextBlock Text="{Binding ProfitItemName}"
                                FontWeight="SemiBold"
                                TextWrapping="Wrap"/>

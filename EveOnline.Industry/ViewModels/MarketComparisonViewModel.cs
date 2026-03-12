@@ -133,6 +133,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
     // Profit calculator (Phase 3D)
     [ObservableProperty] private bool _showProfitDrawer;
+    private bool _profitDrawerDismissed;
     [ObservableProperty] private string? _profitItemName;
     [ObservableProperty] private string _profitUnitsText = "";
     [ObservableProperty] private string? _totalBuyCostText;
@@ -330,9 +331,9 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         foreach (var entry in prefs.ComparisonHistory)
             ComparisonHistory.Add(entry);
 
-        // Restore last comparison pair (Phase 2F)
+        // Restore last comparison pair (Phase 2F) — only from disk if PersistViewSelections
         var restored = false;
-        if (prefs.LastCompareSourceId.HasValue)
+        if (prefs.PersistViewSelections && prefs.LastCompareSourceId.HasValue)
         {
             var src = Structures.FirstOrDefault(s => s.StructureId.Value == prefs.LastCompareSourceId.Value);
             if (src is not null)
@@ -341,7 +342,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
                 restored = true;
             }
         }
-        if (prefs.LastCompareDestId.HasValue)
+        if (prefs.PersistViewSelections && prefs.LastCompareDestId.HasValue)
         {
             var dst = Structures.FirstOrDefault(s => s.StructureId.Value == prefs.LastCompareDestId.Value);
             if (dst is not null)
@@ -462,13 +463,29 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         if (value is not null)
         {
             ProfitItemName = value.TypeName;
-            ShowProfitDrawer = true;
+            if (!_profitDrawerDismissed)
+                ShowProfitDrawer = true;
             UpdatePriceDetail(value);
             RecalculateProfit();
         }
         else
         {
             ShowProfitDrawer = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleProfitDrawer()
+    {
+        if (ShowProfitDrawer)
+        {
+            ShowProfitDrawer = false;
+            _profitDrawerDismissed = true;
+        }
+        else
+        {
+            ShowProfitDrawer = SelectedRow is not null;
+            _profitDrawerDismissed = false;
         }
     }
 
@@ -763,10 +780,12 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             SaveFilterSettings();
             SaveSortSettings();
 
-            // Save comparison pair (Phase 2F)
+            // Save comparison pair — always update in-memory for session persistence,
+            // only write to disk if PersistViewSelections is enabled
             _preferencesService.Preferences.LastCompareSourceId = SourceStructure.StructureId.Value;
             _preferencesService.Preferences.LastCompareDestId = DestStructure.StructureId.Value;
-            _preferencesService.Save();
+            if (_preferencesService.Preferences.PersistViewSelections)
+                _preferencesService.Save();
 
             // Resolve price types from per-structure settings
             UpdatePriceLabels();
