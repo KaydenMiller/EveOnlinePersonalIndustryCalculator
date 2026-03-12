@@ -16,6 +16,8 @@ public class LocalDbContext : DbContext
     public DbSet<MarketItem> MarketItems { get; set; }
     public DbSet<OrderInfo> OrderInfos { get; set; }
     public DbSet<MarketHistoryEntry> MarketHistory { get; set; }
+    public DbSet<IndustryJob> IndustryJobs { get; set; }
+    public DbSet<CharacterBlueprint> CharacterBlueprints { get; set; }
 
     public LocalDbContext()
     {
@@ -164,6 +166,35 @@ public class LocalDbContext : DbContext
 
             // Lookup index for querying recent history
             e.HasIndex(x => new { x.RegionId, x.TypeId });
+        });
+
+        builder.Entity<IndustryJob>(e =>
+        {
+            e.ToTable("industry_jobs");
+            e.HasKey(x => x.JobId);
+            e.Property(x => x.JobId).ValueGeneratedNever();
+            e.Ignore(x => x.Id);
+            e.Ignore(x => x.CreatedAt);
+            e.Ignore(x => x.UpdatedAt);
+            e.Property(x => x.ActivityType).HasConversion<int>();
+            e.Property(x => x.Status).HasConversion<int>();
+
+            e.HasIndex(x => x.InstallerId);
+            e.HasIndex(x => new { x.Status, x.EndDate });
+        });
+
+        builder.Entity<CharacterBlueprint>(e =>
+        {
+            e.ToTable("character_blueprints");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Ignore(x => x.Id);
+            e.Ignore(x => x.CreatedAt);
+            e.Ignore(x => x.UpdatedAt);
+            e.Property(x => x.BlueprintType).HasConversion<int>();
+
+            e.HasIndex(x => x.CharacterId);
+            e.HasIndex(x => new { x.CharacterId, x.TypeId });
         });
     }
 }

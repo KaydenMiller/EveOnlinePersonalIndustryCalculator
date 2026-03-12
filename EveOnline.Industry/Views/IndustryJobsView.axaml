@@ -1,0 +1,215 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+             x:Class="EveOnline.Industry.Views.IndustryJobsView"
+             x:DataType="vm:IndustryJobsViewModel">
+
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+        <helpers:IskConverter x:Key="IskFmt"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- Row 0: Header -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Industry Jobs"
+                           FontSize="24"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+                <Button Content="Refresh"
+                        Command="{Binding RefreshJobsCommand}"
+                        VerticalAlignment="Center"
+                        Padding="12,6"/>
+            </StackPanel>
+
+            <!-- Filters -->
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Character:"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding CharacterFilterOptions}"
+                              SelectedItem="{Binding SelectedCharacterFilter}"
+                              MinWidth="150"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Activity:"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding ActivityFilterOptions}"
+                              SelectedItem="{Binding SelectedActivityFilter}"
+                              MinWidth="140"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <TextBlock Text="Status:"
+                               VerticalAlignment="Center"
+                               FontSize="12"
+                               Opacity="0.6"/>
+                    <ComboBox ItemsSource="{Binding StatusFilterOptions}"
+                              SelectedItem="{Binding SelectedStatusFilter}"
+                              MinWidth="120"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Row 1: Slot Utilization -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                CornerRadius="4"
+                Padding="12,6"
+                Margin="0,0,0,8"
+                IsVisible="{Binding SlotUtilizationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="SLOTS"
+                           FontSize="11"
+                           FontWeight="Bold"
+                           Opacity="0.5"
+                           VerticalAlignment="Center"
+                           LetterSpacing="1"/>
+                <TextBlock Text="{Binding SlotUtilizationText}"
+                           FontSize="12"
+                           VerticalAlignment="Center"
+                           Opacity="0.8"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 2: Jobs DataGrid -->
+        <DataGrid Grid.Row="2"
+                  x:CompileBindings="False"
+                  ItemsSource="{Binding Jobs}"
+                  SelectedItem="{Binding SelectedJob}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  CanUserReorderColumns="True"
+                  CanUserResizeColumns="True"
+                  CanUserSortColumns="True"
+                  GridLinesVisibility="Horizontal"
+                  BorderThickness="1"
+                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                  helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+            <DataGrid.Columns>
+                <!-- Icon -->
+                <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Image Width="24" Height="24"
+                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <!-- Product -->
+                <DataGridTextColumn Header="Product"
+                                    Binding="{Binding ProductName}"
+                                    Width="200"/>
+
+                <!-- Activity -->
+                <DataGridTextColumn Header="Activity"
+                                    Binding="{Binding Activity}"
+                                    Width="110"/>
+
+                <!-- Character -->
+                <DataGridTextColumn Header="Character"
+                                    Binding="{Binding CharacterName}"
+                                    Width="120"/>
+
+                <!-- Runs -->
+                <DataGridTextColumn Header="Runs"
+                                    Binding="{Binding Runs}"
+                                    Width="60"
+                                    CellStyleClasses="right"/>
+
+                <!-- Progress -->
+                <DataGridTemplateColumn Header="Progress" Width="160" CanUserSort="False">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Grid Margin="4,2">
+                                <ProgressBar Minimum="0"
+                                             Maximum="100"
+                                             Value="{Binding ProgressPercent}"
+                                             Height="16"
+                                             VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding ProgressPercent, StringFormat={}{0:F1}%}"
+                                           FontSize="10"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
+                            </Grid>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+
+                <!-- Remaining -->
+                <DataGridTextColumn Header="Remaining"
+                                    Binding="{Binding RemainingTime}"
+                                    Width="100"/>
+
+                <!-- End Date -->
+                <DataGridTextColumn Header="End Date"
+                                    Binding="{Binding EndDateFormatted}"
+                                    Width="100"/>
+
+                <!-- Cost -->
+                <DataGridTextColumn Header="Cost"
+                                    Binding="{Binding Cost, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                    Width="110"
+                                    CellStyleClasses="right"/>
+
+                <!-- Status -->
+                <DataGridTextColumn Header="Status"
+                                    Binding="{Binding Status}"
+                                    Width="80"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <!-- Loading overlay -->
+        <Border Grid.Row="2"
+                Background="#80000000"
+                IsVisible="{Binding IsLoading}"
+                CornerRadius="4">
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="8">
+                <ProgressBar IsIndeterminate="True" Width="200"/>
+                <TextBlock Text="{Binding StatusText}"
+                           Foreground="White"
+                           HorizontalAlignment="Center"
+                           FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Empty state -->
+        <TextBlock Grid.Row="2"
+                   Text="No industry jobs found. Sync ESI data to load jobs."
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Opacity="0.4"
+                   FontSize="14">
+            <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!IsLoading"/>
+                    <Binding Path="!Jobs.Count"/>
+                </MultiBinding>
+            </TextBlock.IsVisible>
+        </TextBlock>
+    </Grid>
+</UserControl>

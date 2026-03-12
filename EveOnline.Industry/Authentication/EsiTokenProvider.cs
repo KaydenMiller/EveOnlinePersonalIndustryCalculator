@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using EveOnline.Core.Ids;
 using EveOnline.Industry.Infrastructure.Local;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using Flurl.Http;
@@ -19,10 +20,25 @@ public class EsiTokenProvider : ITokenProvider
     private string? _cachedToken;
     private Instant _tokenExpiry = Instant.MinValue;
 
+    /// <summary>
+    /// When set, token lookups are filtered to this character.
+    /// When null, uses the first character found (backwards compat).
+    /// </summary>
+    public CharacterId? ActiveCharacterId { get; private set; }
+
     public EsiTokenProvider(IServiceProvider serviceProvider, IOptions<EveOnlineAuthOptions> authOptions)
     {
         _serviceProvider = serviceProvider;
         _clientId = authOptions.Value.ClientId;
+    }
+
+    /// <summary>
+    /// Sets the active character for token routing. Clears the token cache.
+    /// </summary>
+    public void SetActiveCharacter(CharacterId characterId)
+    {
+        ActiveCharacterId = characterId;
+        ClearCache();
     }
 
     public void ClearCache()
@@ -49,9 +65,12 @@ public class EsiTokenProvider : ITokenProvider
 
             using var scope = _serviceProvider.CreateScope();
             var dbContext = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
-            var character = await dbContext.Characters
-                .Include(c => c.AuthToken)
-                .FirstOrDefaultAsync(cancellationToken);
+
+            // Filter by active character if set, otherwise pick first
+            var query = dbContext.Characters.Include(c => c.AuthToken);
+            var character = ActiveCharacterId.HasValue
+                ? await query.FirstOrDefaultAsync(c => c.EsiCharacterId == ActiveCharacterId.Value, cancellationToken)
+                : await query.FirstOrDefaultAsync(cancellationToken);
 
             if (character is null)
                 return null;

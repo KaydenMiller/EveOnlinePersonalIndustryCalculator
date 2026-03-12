@@ -21,6 +21,8 @@
         <KeyBinding Gesture="Ctrl+4" Command="{Binding NavigateToIndexCommand}" CommandParameter="3"/>
         <KeyBinding Gesture="Ctrl+5" Command="{Binding NavigateToIndexCommand}" CommandParameter="4"/>
         <KeyBinding Gesture="Ctrl+6" Command="{Binding NavigateToIndexCommand}" CommandParameter="5"/>
+        <KeyBinding Gesture="Ctrl+7" Command="{Binding NavigateToIndexCommand}" CommandParameter="6"/>
+        <KeyBinding Gesture="Ctrl+8" Command="{Binding NavigateToIndexCommand}" CommandParameter="7"/>
         <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding EsiSyncCommand}"/>
     </UserControl.KeyBindings>
 
@@ -69,30 +71,77 @@
                     Padding="12,16">
                 <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
 
-                    <!-- Account Section -->
+                    <!-- Characters Section -->
                     <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
-                        <TextBlock Text="ACCOUNT"
+                        <TextBlock Text="CHARACTERS"
                                    FontSize="11"
                                    FontWeight="Bold"
                                    Opacity="0.5"
                                    Margin="4,0,0,4"
                                    LetterSpacing="1"/>
+                        <!-- No characters: show login -->
                         <Button Content="Login"
                                 Command="{Binding HandleAuthenticationCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
                                 IsVisible="{Binding !IsAuthenticated}"/>
-                        <StackPanel Orientation="Horizontal" Spacing="8"
-                                    IsVisible="{Binding IsAuthenticated}" Margin="4,0,0,0">
-                            <Image Width="32" Height="32"
-                                   asyncImageLoader:ImageLoader.Source="{Binding CharacterPortraitUrl}"/>
-                            <TextBlock Text="{Binding CharacterName}"
-                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <Button Content="Logout"
+                        <!-- Character list -->
+                        <ItemsControl ItemsSource="{Binding Characters}"
+                                      IsVisible="{Binding IsAuthenticated}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AuthenticatedCharacter">
+                                    <Border Padding="4,3"
+                                            Margin="0,1"
+                                            CornerRadius="4">
+                                        <Grid ColumnDefinitions="Auto,*,Auto">
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                                                <TextBlock Text="&#x2605;"
+                                                           IsVisible="{Binding IsPrimary}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           Opacity="0.8"/>
+                                                <Image Width="24" Height="24"
+                                                       asyncImageLoader:ImageLoader.Source="{Binding PortraitUrl}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1"
+                                                    Content="{Binding Name}"
+                                                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).SetPrimaryCharacterCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    HorizontalAlignment="Stretch"
+                                                    HorizontalContentAlignment="Left"
+                                                    Padding="6,2"
+                                                    Classes="borderless"
+                                                    FontSize="12"/>
+                                            <Button Grid.Column="2"
+                                                    Content="&#x2715;"
+                                                    Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).RemoveCharacterCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    FontSize="10"
+                                                    Padding="4,2"
+                                                    Classes="borderless"
+                                                    Opacity="0.5"
+                                                    VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- Add Character button -->
+                        <Button Content="+ Add Character"
+                                Command="{Binding HandleAuthenticationCommand}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                FontSize="11"
+                                Padding="4,4"
+                                IsVisible="{Binding IsAuthenticated}"/>
+                        <!-- Logout all -->
+                        <Button Content="Logout All"
                                 Command="{Binding HandleLogoutCommand}"
                                 HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Center"
+                                FontSize="11"
+                                Padding="4,4"
+                                Opacity="0.6"
                                 IsVisible="{Binding IsAuthenticated}"/>
                     </StackPanel>
 

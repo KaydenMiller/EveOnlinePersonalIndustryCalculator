@@ -1,4 +1,5 @@
-﻿using EveOnline.Esi.Client.Endpoints.Industry.Models;
+﻿using EveOnline.Core.Ids;
+using EveOnline.Esi.Client.Endpoints.Industry.Models;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Logging;
@@ -78,6 +79,85 @@ public class IndustryClient : EsiClientBase
             LocalCacheExpiration = TimeSpan.FromHours(1),
             Expiration = TimeSpan.FromHours(1),
         });
+
+        return result;
+    }
+
+    /// <summary>
+    /// List industry jobs placed by a character.
+    ///
+    /// This route is cached for 5 minutes.
+    /// </summary>
+    public async Task<IEnumerable<EsiIndustryJob>> GetCharacterIndustryJobsAsync(
+        CharacterId characterId,
+        bool includeCompleted = true,
+        CancellationToken cancellationToken = default)
+    {
+        using var span = Observability.Tracer.StartActivity()
+            .SetCharacterId(characterId);
+
+        var cacheKey = $"character-{characterId}-industry-jobs-{includeCompleted}";
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            var response = await Client
+                .Request()
+                .AppendPathSegment("characters")
+                .AppendPathSegment(characterId)
+                .AppendPathSegment("industry")
+                .AppendPathSegment("jobs")
+                .SetQueryParam("include_completed", includeCompleted)
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<EsiIndustryJob>>();
+
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromMinutes(5),
+            Expiration = TimeSpan.FromMinutes(5),
+        }, cancellationToken);
+
+        return result;
+    }
+
+    /// <summary>
+    /// Return a list of the characters blueprints.
+    ///
+    /// This route is cached for 1 hour.
+    /// </summary>
+    public async Task<IEnumerable<EsiBlueprint>> GetCharacterBlueprintsAsync(
+        CharacterId characterId,
+        CancellationToken cancellationToken = default)
+    {
+        using var span = Observability.Tracer.StartActivity()
+            .SetCharacterId(characterId);
+
+        var cacheKey = $"character-{characterId}-blueprints";
+        var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
+        {
+            span.SetCacheKey(cacheKey);
+
+            var hash = await Cache.GetOrCreateHashAsync(cacheKey, null, token);
+            var response = await Client
+                .Request()
+                .AppendPathSegment("characters")
+                .AppendPathSegment(characterId)
+                .AppendPathSegment("blueprints")
+                .WithIfNoneMatchHeader(hash)
+                .GetAsync(cancellationToken: token);
+            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            var result = await response.GetJsonAsync<IEnumerable<EsiBlueprint>>();
+
+            return result ?? [];
+        }, new HybridCacheEntryOptions()
+        {
+            LocalCacheExpiration = TimeSpan.FromHours(1),
+            Expiration = TimeSpan.FromHours(1),
+        }, cancellationToken);
 
         return result;
     }

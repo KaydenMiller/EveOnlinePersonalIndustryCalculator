@@ -110,6 +110,9 @@ public class UserPreferences
 
     // Trade Advisor
     public TradeAdvisorSettings TradeAdvisor { get; set; } = new();
+
+    // Multi-character (Phase A)
+    public long? LastPrimaryCharacterId { get; set; }
 }
 
 public class ComparisonHistoryEntry

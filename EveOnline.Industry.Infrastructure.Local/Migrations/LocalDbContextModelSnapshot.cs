@@ -100,6 +100,171 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("characters");
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.CharacterBlueprint", b =>
+                {
+                    b.Property<long>("ItemId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("item_id");
+
+                    b.Property<int>("BlueprintType")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("blueprint_type");
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("character_id");
+
+                    b.Property<string>("LocationFlag")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("location_flag");
+
+                    b.Property<long>("LocationId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("location_id");
+
+                    b.Property<int>("MaterialEfficiency")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("material_efficiency");
+
+                    b.Property<int>("Runs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("runs");
+
+                    b.Property<int>("TimeEfficiency")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("time_efficiency");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("type_id");
+
+                    b.Property<string>("TypeName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type_name");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("CharacterId", "TypeId");
+
+                    b.ToTable("character_blueprints", (string)null);
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.IndustryJob", b =>
+                {
+                    b.Property<int>("JobId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("job_id");
+
+                    b.Property<int>("ActivityType")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("activity_id");
+
+                    b.Property<long>("BlueprintId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("blueprint_id");
+
+                    b.Property<int>("BlueprintTypeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("blueprint_type_id");
+
+                    b.Property<string>("BlueprintTypeName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("blueprint_type_name");
+
+                    b.Property<int?>("CompletedCharacterId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("completed_character_id");
+
+                    b.Property<string>("CompletedDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("completed_date");
+
+                    b.Property<double?>("Cost")
+                        .HasColumnType("REAL")
+                        .HasColumnName("cost");
+
+                    b.Property<int>("DurationSeconds")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("duration");
+
+                    b.Property<string>("EndDate")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("end_date");
+
+                    b.Property<long>("FacilityId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("facility_id");
+
+                    b.Property<long>("InstallerId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("installer_id");
+
+                    b.Property<string>("InstallerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("installer_name");
+
+                    b.Property<int?>("LicensedRuns")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("licensed_runs");
+
+                    b.Property<long>("OutputLocationId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("output_location_id");
+
+                    b.Property<string>("PauseDate")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pause_date");
+
+                    b.Property<double?>("Probability")
+                        .HasColumnType("REAL")
+                        .HasColumnName("probability");
+
+                    b.Property<int?>("ProductTypeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("product_type_id");
+
+                    b.Property<string>("ProductTypeName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("product_type_name");
+
+                    b.Property<int>("Runs")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("runs");
+
+                    b.Property<string>("StartDate")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("start_date");
+
+                    b.Property<long>("StationId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("station_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("status");
+
+                    b.Property<int?>("SuccessfulRuns")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("successful_runs");
+
+                    b.HasKey("JobId");
+
+                    b.HasIndex("InstallerId");
+
+                    b.HasIndex("Status", "EndDate");
+
+                    b.ToTable("industry_jobs", (string)null);
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Market.MarketItem", b =>
                 {
                     b.Property<int>("Id")
@@ -225,7 +390,7 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("structure_markets", (string)null);
                 });
 
-            modelBuilder.Entity("EveOnline.Industry.Infrastructure.Local.Persistance.MarketHistoryEntry", b =>
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.MarketHistory.MarketHistoryEntry", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()

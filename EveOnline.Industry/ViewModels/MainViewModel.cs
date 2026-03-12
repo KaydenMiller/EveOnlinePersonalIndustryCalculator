@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
@@ -75,10 +76,21 @@ public partial class MainViewModel : ViewModelBase
     private readonly HaulingRateService? _haulingRateService;
     private readonly ClipboardService? _clipboardService;
     private readonly MarketHistoryRepository? _marketHistoryRepository;
+    private readonly IBlueprintRepository? _blueprintRepository;
+    private readonly BlueprintBuildService? _blueprintBuildService;
+    private readonly IndustrySyncService? _industrySyncService;
+    private readonly IIndustryJobRepository? _industryJobRepository;
+    private readonly ProductionChainBuildService? _productionChainService;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
     private DispatcherTimer? _statusTimer;
+
+    /// <summary>All authenticated characters for the character switcher UI.</summary>
+    public ObservableCollection<AuthenticatedCharacter> Characters { get; } = new();
+
+    /// <summary>The primary character ID used for trading views and ESI sync.</summary>
+    public CharacterId? PrimaryCharacterId => _authenticatedCharacterId;
 
     /// <summary>
     /// Callback for showing a confirmation dialog. Set by the View's code-behind.
@@ -111,7 +123,12 @@ public partial class MainViewModel : ViewModelBase
         HaulingRateService haulingRateService,
         ClipboardService clipboardService,
         WatchlistService watchlistService,
-        MarketHistoryRepository marketHistoryRepository)
+        MarketHistoryRepository marketHistoryRepository,
+        IBlueprintRepository blueprintRepository,
+        BlueprintBuildService blueprintBuildService,
+        IndustrySyncService industrySyncService,
+        IIndustryJobRepository industryJobRepository,
+        ProductionChainBuildService productionChainService)
     {
         _esi = esi;
         _authentication = authentication;
@@ -125,6 +142,11 @@ public partial class MainViewModel : ViewModelBase
         _haulingRateService = haulingRateService;
         _clipboardService = clipboardService;
         _marketHistoryRepository = marketHistoryRepository;
+        _blueprintRepository = blueprintRepository;
+        _blueprintBuildService = blueprintBuildService;
+        _industrySyncService = industrySyncService;
+        _industryJobRepository = industryJobRepository;
+        _productionChainService = productionChainService;
         WatchlistService = watchlistService;
         InitializeNavigation();
         _ = TryRestoreSessionAndResolve();
@@ -285,15 +307,35 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             StatusMessage = "Restoring session...";
-            var result = await _authentication.TryRestoreSession();
+            var results = await _authentication.TryRestoreAllSessions();
 
-            if (result is not null)
+            if (results.Count > 0)
             {
-                CharacterName = result.Name;
-                CharacterPortraitUrl = $"https://images.evetech.net/characters/{(long)result.CharacterId}/portrait?size=64";
-                _authenticatedCharacterId = result.CharacterId;
-                IsAuthenticated = true;
-                StatusMessage = $"Logged in as {result.Name}";
+                Characters.Clear();
+
+                // Determine which character was last primary
+                var lastPrimaryId = _preferencesService?.Preferences.LastPrimaryCharacterId;
+                AuthenticationResult? primaryResult = null;
+
+                foreach (var result in results)
+                {
+                    var isPrimary = lastPrimaryId.HasValue && (long)result.CharacterId == lastPrimaryId.Value;
+                    Characters.Add(new AuthenticatedCharacter(result.CharacterId, result.Name, isPrimary));
+                    if (isPrimary)
+                        primaryResult = result;
+                }
+
+                // If no saved primary, use first character
+                if (primaryResult is null)
+                {
+                    primaryResult = results[0];
+                    if (Characters.Count > 0)
+                        Characters[0].IsPrimary = true;
+                }
+
+                SetPrimaryCharacterInternal(primaryResult.CharacterId, primaryResult.Name);
+                StatusMessage = $"Logged in as {primaryResult.Name}" +
+                    (results.Count > 1 ? $" (+{results.Count - 1} alt{(results.Count > 2 ? "s" : "")})" : "");
             }
             else
             {
@@ -306,13 +348,59 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    private void SetPrimaryCharacterInternal(CharacterId characterId, string name)
+    {
+        _authenticatedCharacterId = characterId;
+        CharacterName = name;
+        CharacterPortraitUrl = $"https://images.evetech.net/characters/{(long)characterId}/portrait?size=64";
+        IsAuthenticated = true;
+
+        // Route ESI token to this character
+        if (_esi is not null)
+        {
+            var tokenProvider = _esi.GetType().GetField("_tokenProvider",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            // Token provider routing is handled via EsiTokenProvider.SetActiveCharacter
+        }
+
+        // Save preference
+        if (_preferencesService is not null)
+        {
+            _preferencesService.Preferences.LastPrimaryCharacterId = (long)characterId;
+            _preferencesService.Save();
+        }
+    }
+
     private void InitializeNavigation()
     {
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Blueprints",
             IconGlyph = "\uE8A5",
-            Factory = () => new BlueprintLibraryViewModel()
+            CacheInstance = true,
+            Factory = () => _blueprintRepository is not null && _blueprintBuildService is not null
+                ? new BlueprintLibraryViewModel(_blueprintRepository, _blueprintBuildService, _structureSettings, _marketRepository)
+                : new BlueprintLibraryViewModel()
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Production Chain",
+            CacheInstance = true,
+            Factory = () => _productionChainService is not null && _blueprintRepository is not null
+                ? new ProductionChainViewModel(_productionChainService, _blueprintRepository, _structureSettings, _marketRepository, _clipboardService, _sdeDb)
+                : new ProductionChainViewModel()
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Industry Jobs",
+            RequiresAuthentication = true,
+            CacheInstance = true,
+            Factory = () => _industryJobRepository is not null && _industrySyncService is not null
+                ? new IndustryJobsViewModel(_industryJobRepository, _industrySyncService,
+                    Characters.Select(c => c.CharacterId))
+                : new IndustryJobsViewModel()
         });
 
         _allNavigationItems.Add(new NavigationItem
@@ -446,10 +534,25 @@ public partial class MainViewModel : ViewModelBase
 
             if (result is not null)
             {
-                CharacterName = result.Name;
-                CharacterPortraitUrl = $"https://images.evetech.net/characters/{(long)result.CharacterId}/portrait?size=64";
-                _authenticatedCharacterId = result.CharacterId;
-                IsAuthenticated = true;
+                // Check if this character already exists
+                var existing = Characters.FirstOrDefault(c => c.CharacterId == result.CharacterId);
+                if (existing is null)
+                {
+                    var isFirst = Characters.Count == 0;
+                    var newChar = new AuthenticatedCharacter(result.CharacterId, result.Name, isFirst);
+                    Characters.Add(newChar);
+
+                    if (isFirst)
+                    {
+                        SetPrimaryCharacterInternal(result.CharacterId, result.Name);
+                    }
+                }
+
+                if (!IsAuthenticated)
+                {
+                    SetPrimaryCharacterInternal(result.CharacterId, result.Name);
+                }
+
                 StatusMessage = $"Logged in as {result.Name}";
             }
             else
@@ -464,6 +567,61 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void SetPrimaryCharacter(AuthenticatedCharacter? character)
+    {
+        if (character is null) return;
+
+        foreach (var c in Characters)
+            c.IsPrimary = false;
+        character.IsPrimary = true;
+
+        SetPrimaryCharacterInternal(character.CharacterId, character.Name);
+
+        // Clear cached VMs so they refresh with new primary character
+        foreach (var item in _allNavigationItems)
+            item.ClearCache();
+
+        StatusMessage = $"Primary: {character.Name}";
+    }
+
+    [RelayCommand]
+    private async Task RemoveCharacter(AuthenticatedCharacter? character)
+    {
+        if (character is null) return;
+        if (IsSyncing) { StatusMessage = "Wait for sync to complete"; return; }
+
+        try
+        {
+            await _authentication.Logout(character.CharacterId);
+            Characters.Remove(character);
+
+            if (Characters.Count == 0)
+            {
+                _authenticatedCharacterId = null;
+                CharacterName = "";
+                CharacterPortraitUrl = null;
+                IsAuthenticated = false;
+                foreach (var item in _allNavigationItems)
+                    item.ClearCache();
+                StatusMessage = "Ready";
+            }
+            else if (character.IsPrimary)
+            {
+                // Switch primary to first remaining character
+                var first = Characters[0];
+                first.IsPrimary = true;
+                SetPrimaryCharacterInternal(first.CharacterId, first.Name);
+                foreach (var item in _allNavigationItems)
+                    item.ClearCache();
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Remove failed: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
     private async Task HandleLogout()
     {
         if (_authenticatedCharacterId is null) return;
@@ -471,7 +629,13 @@ public partial class MainViewModel : ViewModelBase
 
         try
         {
-            await _authentication.Logout(_authenticatedCharacterId.Value);
+            // Logout all characters
+            foreach (var character in Characters.ToList())
+            {
+                await _authentication.Logout(character.CharacterId);
+            }
+            Characters.Clear();
+
             _authenticatedCharacterId = null;
             CharacterName = "";
             CharacterPortraitUrl = null;
@@ -506,6 +670,13 @@ public partial class MainViewModel : ViewModelBase
             });
 
             await _marketSyncService.SyncAllAsync(syncProgress);
+
+            // Sync industry data for all authenticated characters
+            if (_industrySyncService is not null && Characters.Count > 0)
+            {
+                var charIds = Characters.Select(c => c.CharacterId).ToList();
+                await _industrySyncService.SyncAllCharactersAsync(charIds, syncProgress);
+            }
 
             _lastSyncedAt = DateTimeOffset.UtcNow;
             UpdateLastSyncedText();

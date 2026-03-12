@@ -1,0 +1,369 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:domain="clr-namespace:EveOnline.Industry.Domain.ValueObjects;assembly=EveOnline.Industry.Domain"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+             x:Class="EveOnline.Industry.Views.ProductionChainView"
+             x:DataType="vm:ProductionChainViewModel">
+
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+        <helpers:IskConverter x:Key="IskFmt"/>
+        <helpers:IskBrushConverter x:Key="IskBrush"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- Row 0: Header -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
+            <TextBlock Text="Production Chain Planner"
+                       FontSize="24"
+                       FontWeight="SemiBold"/>
+
+            <!-- Search and parameters -->
+            <WrapPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Product:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <AutoCompleteBox ItemsSource="{Binding SearchSuggestions}"
+                                     Text="{Binding SearchText, Mode=TwoWay}"
+                                     SelectedItem="{Binding SelectedSearchItem, Mode=TwoWay}"
+                                     Watermark="Search product..."
+                                     MinWidth="220"
+                                     FilterMode="None"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Qty:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <NumericUpDown Value="{Binding Quantity}"
+                                   Minimum="1"
+                                   Maximum="100000"
+                                   Width="100"
+                                   FormatString="N0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="ME:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <NumericUpDown Value="{Binding MeLevel}"
+                                   Minimum="0"
+                                   Maximum="10"
+                                   Width="70"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="TE:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <NumericUpDown Value="{Binding TeLevel}"
+                                   Minimum="0"
+                                   Maximum="20"
+                                   Width="70"/>
+                </StackPanel>
+                <Button Content="Calculate"
+                        Command="{Binding CalculateCommand}"
+                        VerticalAlignment="Center"
+                        Padding="16,6"
+                        Margin="0,0,0,4"/>
+            </WrapPanel>
+
+            <!-- Second row: facility, rig, security, structure, make/buy toggles -->
+            <WrapPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Facility:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <ComboBox ItemsSource="{Binding Facilities}"
+                              SelectedIndex="{Binding SelectedFacilityIndex}"
+                              MinWidth="120" VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="domain:FacilityProfile">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Rig:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <ComboBox ItemsSource="{Binding RigOptions}"
+                              SelectedIndex="{Binding SelectedRigIndex}"
+                              MinWidth="90" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Security:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <ComboBox ItemsSource="{Binding SecurityOptions}"
+                              SelectedIndex="{Binding SelectedSecurityIndex}"
+                              MinWidth="90" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+                    <TextBlock Text="Prices:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
+                    <ComboBox ItemsSource="{Binding Structures}"
+                              SelectedItem="{Binding SelectedStructure}"
+                              MinWidth="180" VerticalAlignment="Center">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:KnownStructure">
+                                <TextBlock Text="{Binding Name}"/>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <Button Content="Set All Make"
+                        Command="{Binding SetAllMakeCommand}"
+                        VerticalAlignment="Center"
+                        Padding="8,4"
+                        FontSize="11"
+                        Margin="0,0,4,4"/>
+                <Button Content="Set All Buy"
+                        Command="{Binding SetAllBuyCommand}"
+                        VerticalAlignment="Center"
+                        Padding="8,4"
+                        FontSize="11"
+                        Margin="0,0,0,4"/>
+            </WrapPanel>
+        </StackPanel>
+
+        <!-- Row 1: Summary cards -->
+        <Border Grid.Row="1"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                CornerRadius="4"
+                Padding="12,8"
+                Margin="0,0,0,8"
+                IsVisible="{Binding ChainResult, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <WrapPanel Orientation="Horizontal">
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Build Cost" FontSize="10" Opacity="0.5"/>
+                    <TextBlock Text="{Binding TotalBuildCostText}" FontWeight="SemiBold"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Buy Cost" FontSize="10" Opacity="0.5"/>
+                    <TextBlock Text="{Binding TotalBuyCostText}" FontWeight="SemiBold"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Saved" FontSize="10" Opacity="0.5"/>
+                    <TextBlock Text="{Binding SavedByBuildingText}" FontWeight="SemiBold"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Build Time" FontSize="10" Opacity="0.5"/>
+                    <TextBlock Text="{Binding TotalBuildTimeText}" FontWeight="SemiBold"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,24,0">
+                    <TextBlock Text="Cargo Volume" FontSize="10" Opacity="0.5"/>
+                    <TextBlock Text="{Binding TotalVolumeText}" FontWeight="SemiBold"/>
+                </StackPanel>
+            </WrapPanel>
+        </Border>
+
+        <!-- Row 2: Main content area (chain + shopping list) -->
+        <Grid Grid.Row="2" ColumnDefinitions="3*,2*">
+
+            <!-- Left: Chain DataGrid -->
+            <DataGrid Grid.Column="0"
+                      x:CompileBindings="False"
+                      ItemsSource="{Binding ChainNodes}"
+                      SelectedItem="{Binding SelectedNode}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      CanUserReorderColumns="True"
+                      CanUserResizeColumns="True"
+                      CanUserSortColumns="True"
+                      GridLinesVisibility="Horizontal"
+                      BorderThickness="1"
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                      Margin="0,0,8,0"
+                      helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+                <DataGrid.Columns>
+                    <!-- Icon -->
+                    <DataGridTemplateColumn Header="" Width="36" CanUserResize="False" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Image Width="20" Height="20"
+                                       asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Material (indented) -->
+                    <DataGridTextColumn Header="Material"
+                                        Binding="{Binding IndentedName}"
+                                        Width="200"/>
+
+                    <!-- Activity -->
+                    <DataGridTextColumn Header="Activity"
+                                        Binding="{Binding ActivityDisplayName}"
+                                        Width="90"/>
+
+                    <!-- Quantity -->
+                    <DataGridTextColumn Header="Qty"
+                                        Binding="{Binding Quantity, StringFormat={}{0:N0}}"
+                                        Width="70"
+                                        CellStyleClasses="right"/>
+
+                    <!-- Runs -->
+                    <DataGridTextColumn Header="Runs"
+                                        Binding="{Binding Runs}"
+                                        Width="50"
+                                        CellStyleClasses="right"/>
+
+                    <!-- Unit Cost -->
+                    <DataGridTextColumn Header="Unit Cost"
+                                        Binding="{Binding UnitCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                        Width="100"
+                                        CellStyleClasses="right"/>
+
+                    <!-- Total Cost -->
+                    <DataGridTextColumn Header="Total Cost"
+                                        Binding="{Binding TotalCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                        Width="110"
+                                        CellStyleClasses="right"/>
+
+                    <!-- Make/Buy Toggle -->
+                    <DataGridTemplateColumn Header="Make/Buy" Width="80" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding MakeOrBuy}"
+                                        Command="{Binding Data.ToggleMakeOrBuyCommand, Source={StaticResource Proxy}}"
+                                        CommandParameter="{Binding}"
+                                        Padding="4,2"
+                                        FontSize="11"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Center"
+                                        Classes="borderless"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Right: Shopping List + Summary Tabs -->
+            <TabControl Grid.Column="1">
+                <TabItem Header="Shopping List">
+                    <Grid RowDefinitions="*,Auto">
+                        <DataGrid Grid.Row="0"
+                                  x:CompileBindings="False"
+                                  ItemsSource="{Binding ShoppingList}"
+                                  AutoGenerateColumns="False"
+                                  IsReadOnly="True"
+                                  CanUserResizeColumns="True"
+                                  GridLinesVisibility="Horizontal"
+                                  BorderThickness="1"
+                                  BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                                  helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="" Width="32" CanUserResize="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Image Width="18" Height="18"
+                                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                                   VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Item"
+                                                    Binding="{Binding TypeName}"
+                                                    Width="160"/>
+                                <DataGridTextColumn Header="Qty"
+                                                    Binding="{Binding Quantity, StringFormat={}{0:N0}}"
+                                                    Width="70"
+                                                    CellStyleClasses="right"/>
+                                <DataGridTextColumn Header="Unit Price"
+                                                    Binding="{Binding UnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                                    Width="90"
+                                                    CellStyleClasses="right"/>
+                                <DataGridTextColumn Header="Total"
+                                                    Binding="{Binding TotalCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}"
+                                                    Width="100"
+                                                    CellStyleClasses="right"/>
+                                <DataGridTextColumn Header="Vol m³"
+                                                    Binding="{Binding TotalVolume, Converter={StaticResource IskFmt}, ConverterParameter=m3}"
+                                                    Width="80"
+                                                    CellStyleClasses="right"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+
+                        <!-- Footer: total + copy -->
+                        <Border Grid.Row="1"
+                                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                                Padding="8,6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="{Binding ShoppingListTotalText, StringFormat='Total: {0}'}"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                                <Button Grid.Column="1"
+                                        Content="Copy to Clipboard"
+                                        Command="{Binding CopyShoppingListCommand}"
+                                        Padding="12,4"
+                                        FontSize="11"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </TabItem>
+
+                <TabItem Header="Summary">
+                    <ScrollViewer Padding="12">
+                        <StackPanel Spacing="16">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="COSTS" FontSize="11" FontWeight="Bold" Opacity="0.5" LetterSpacing="1"/>
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,4,0,0">
+                                    <TextBlock Grid.Row="0" Text="Total Build Cost" Opacity="0.7"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TotalBuildCostText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="1" Text="Total Buy Cost" Opacity="0.7"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding TotalBuyCostText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="2" Text="Saved by Building" Opacity="0.7"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding SavedByBuildingText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="TIME" FontSize="11" FontWeight="Bold" Opacity="0.5" LetterSpacing="1"/>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                                    <TextBlock Text="Total Build Time" Opacity="0.7"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding TotalBuildTimeText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="LOGISTICS" FontSize="11" FontWeight="Bold" Opacity="0.5" LetterSpacing="1"/>
+                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,4,0,0">
+                                    <TextBlock Grid.Row="0" Text="Cargo Volume" Opacity="0.7"/>
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding TotalVolumeText}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                    <TextBlock Grid.Row="1" Text="Items to Purchase" Opacity="0.7"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ShoppingList.Count}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Grid>
+
+        <!-- Loading overlay -->
+        <Border Grid.Row="2"
+                Background="#80000000"
+                IsVisible="{Binding IsCalculating}"
+                CornerRadius="4">
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="8">
+                <ProgressBar IsIndeterminate="True" Width="200"/>
+                <TextBlock Text="Calculating production chain..."
+                           Foreground="White"
+                           HorizontalAlignment="Center"
+                           FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Empty state -->
+        <TextBlock Grid.Row="2"
+                   Text="Search for a product and click Calculate to build a production chain."
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Opacity="0.4"
+                   FontSize="14"
+                   IsVisible="{Binding ChainResult, Converter={x:Static ObjectConverters.IsNull}}"/>
+    </Grid>
+</UserControl>

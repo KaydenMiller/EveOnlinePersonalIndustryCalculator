@@ -102,6 +102,18 @@ public partial class App : Application
         services.AddSingleton<MarketHistoryRepository>();
         services.AddSingleton<IMarketHistoryRepository>(sp => sp.GetRequiredService<MarketHistoryRepository>());
         services.AddSingleton<MarketSyncService>();
+        services.AddSingleton<BlueprintRepository>();
+        services.AddSingleton<IBlueprintRepository>(sp => sp.GetRequiredService<BlueprintRepository>());
+        services.AddSingleton<BlueprintBuildService>();
+        services.AddSingleton<ProductionChainBuildService>();
+        services.AddSingleton<IndustryJobRepository>();
+        services.AddSingleton<IIndustryJobRepository>(sp => sp.GetRequiredService<IndustryJobRepository>());
+        services.AddSingleton<IndustrySyncService>(sp =>
+            new IndustrySyncService(
+                sp.GetRequiredService<EsiClient>(),
+                sp.GetRequiredService<IIndustryJobRepository>(),
+                (EsiTokenProvider)sp.GetRequiredService<ITokenProvider>(),
+                sp.GetRequiredService<EveOnlineDbContext>()));
         services.AddHttpClient("sde", client =>
         {
             client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);

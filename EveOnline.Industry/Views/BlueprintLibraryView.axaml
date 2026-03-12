@@ -3,21 +3,296 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:domain="clr-namespace:EveOnline.Industry.Domain.ValueObjects;assembly=EveOnline.Industry.Domain"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
              x:Class="EveOnline.Industry.Views.BlueprintLibraryView"
              x:DataType="vm:BlueprintLibraryViewModel">
 
-    <Grid Margin="8">
-        <StackPanel VerticalAlignment="Center"
-                    HorizontalAlignment="Center"
-                    Spacing="8">
-            <TextBlock Text="Blueprint Library"
-                       FontSize="24"
-                       FontWeight="SemiBold"
-                       HorizontalAlignment="Center"/>
-            <TextBlock Text="Your blueprints will appear here after syncing."
-                       Opacity="0.5"
-                       HorizontalAlignment="Center"/>
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+        <helpers:IskConverter x:Key="IskFmt"/>
+        <helpers:IskBrushConverter x:Key="IskBrush"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.KeyBindings>
+        <KeyBinding Gesture="Escape" Command="{Binding ClearSearchCommand}"/>
+        <KeyBinding Gesture="Enter" Command="{Binding ExecuteSearchCommand}"/>
+    </UserControl.KeyBindings>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Row 0: Header -->
+        <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Text="Blueprint Library"
+                           FontSize="24"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"/>
+                <TextBlock Text="Prices from:"
+                           VerticalAlignment="Center"
+                           Opacity="0.6"
+                           FontSize="12"/>
+                <ComboBox ItemsSource="{Binding Structures}"
+                          SelectedItem="{Binding SelectedStructure}"
+                          MinWidth="200"
+                          VerticalAlignment="Center">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:KnownStructure">
+                            <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ProgressBar IsIndeterminate="True"
+                             IsVisible="{Binding IsLoading}"
+                             Width="120"
+                             VerticalAlignment="Center"/>
+            </StackPanel>
+            <AutoCompleteBox Watermark="Search blueprints..."
+                             Text="{Binding SearchText, Mode=TwoWay}"
+                             FilterMode="None"
+                             MinWidth="400"/>
+        </StackPanel>
+
+        <!-- Row 1: Two-panel content -->
+        <Grid Grid.Row="1" ColumnDefinitions="300,8,*">
+
+            <!-- Left panel: Blueprint tree browser -->
+            <TreeView Grid.Column="0"
+                      x:CompileBindings="False"
+                      ItemsSource="{Binding CategoryNodes}"
+                      SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                      BorderThickness="1"
+                      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+                <TreeView.Styles>
+                    <Style Selector="TreeViewItem" x:DataType="vm:BlueprintCategoryNode">
+                        <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneTime}"/>
+                    </Style>
+                </TreeView.Styles>
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:BlueprintCategoryNode" ItemsSource="{Binding Children}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Image Width="20" Height="20"
+                                   asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                   IsVisible="{Binding IconUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock Text="{Binding Name}"/>
+                        </StackPanel>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+
+            <!-- Splitter -->
+            <GridSplitter Grid.Column="1"
+                          ResizeDirection="Columns"
+                          Background="Transparent"/>
+
+            <!-- Right panel: Blueprint detail -->
+            <Grid Grid.Column="2">
+
+                <!-- Blueprint selected: show details -->
+                <Grid RowDefinitions="Auto,Auto,*,Auto"
+                      IsVisible="{Binding SelectedBlueprint, Converter={x:Static ObjectConverters.IsNotNull}}">
+
+                    <!-- Blueprint header -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Image Grid.Column="0"
+                                   Width="64" Height="64"
+                                   asyncImageLoader:ImageLoader.Source="{Binding SelectedBlueprintIconUrl}"
+                                   VerticalAlignment="Top"
+                                   Margin="0,0,12,0"/>
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="{Binding SelectedBlueprintName}"
+                                           FontSize="18" FontWeight="Bold"/>
+                                <TextBlock Text="{Binding SelectedBlueprintCategory}"
+                                           FontSize="11" Opacity="0.6"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Build parameters -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                            CornerRadius="6"
+                            Padding="12"
+                            Margin="0,0,0,8">
+                        <WrapPanel Orientation="Horizontal">
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="ME" FontSize="11" Opacity="0.6"/>
+                                <NumericUpDown Value="{Binding MeLevel}"
+                                               Minimum="0" Maximum="10"
+                                               Width="80" FormatString="0"/>
+                            </StackPanel>
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="TE" FontSize="11" Opacity="0.6"/>
+                                <NumericUpDown Value="{Binding TeLevel}"
+                                               Minimum="0" Maximum="20"
+                                               Width="80" FormatString="0"/>
+                            </StackPanel>
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Runs" FontSize="11" Opacity="0.6"/>
+                                <NumericUpDown Value="{Binding Runs}"
+                                               Minimum="1" Maximum="100000"
+                                               Width="100" FormatString="0"/>
+                            </StackPanel>
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Facility" FontSize="11" Opacity="0.6"/>
+                                <ComboBox ItemsSource="{Binding Facilities}"
+                                          SelectedIndex="{Binding SelectedFacilityIndex}"
+                                          Width="130">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="domain:FacilityProfile">
+                                            <TextBlock Text="{Binding Name}"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Rig" FontSize="11" Opacity="0.6"/>
+                                <ComboBox ItemsSource="{Binding RigOptions}"
+                                          SelectedIndex="{Binding SelectedRigIndex}"
+                                          Width="100"/>
+                            </StackPanel>
+                            <StackPanel Spacing="2" Margin="0,0,20,0">
+                                <TextBlock Text="Security" FontSize="11" Opacity="0.6"/>
+                                <ComboBox ItemsSource="{Binding SecurityOptions}"
+                                          SelectedIndex="{Binding SelectedSecurityIndex}"
+                                          Width="100"/>
+                            </StackPanel>
+                            <ProgressBar IsIndeterminate="True"
+                                         IsVisible="{Binding IsCalculating}"
+                                         Width="80"
+                                         VerticalAlignment="Center"/>
+                        </WrapPanel>
+                    </Border>
+
+                    <!-- BOM DataGrid -->
+                    <DataGrid Grid.Row="2"
+                              x:CompileBindings="False"
+                              ItemsSource="{Binding BomLines}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              CanUserResizeColumns="True"
+                              CanUserSortColumns="True"
+                              GridLinesVisibility="Horizontal"
+                              BorderThickness="1"
+                              BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                              helpers:DataGridAutoSizeBehavior.EnableAutoSize="True"
+                              Margin="0,0,0,8">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="" Width="32">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Image Width="20" Height="20"
+                                               asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Material" Binding="{Binding IndentedName}" Width="250"/>
+                            <DataGridTextColumn Header="Base Qty" Binding="{Binding BaseQuantity, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"
+                                                CellStyleClasses="right"/>
+                            <DataGridTextColumn Header="Adjusted" Binding="{Binding AdjustedQuantity, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="100"
+                                                CellStyleClasses="right"/>
+                            <DataGridTextColumn Header="Unit Price" Binding="{Binding UnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
+                                                CellStyleClasses="right"/>
+                            <DataGridTextColumn Header="Total Cost" Binding="{Binding TotalCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
+                                                CellStyleClasses="right"/>
+                            <DataGridTemplateColumn Header="Build" Width="60">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding MakeOrBuy}"
+                                                Command="{Binding Data.ToggleMakeOrBuyCommand, Source={StaticResource Proxy}}"
+                                                CommandParameter="{Binding}"
+                                                IsVisible="{Binding IsBuildable}"
+                                                FontSize="10"
+                                                Padding="4,2"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <!-- Cost Summary -->
+                    <Border Grid.Row="3"
+                            Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                            CornerRadius="6"
+                            Padding="12">
+                        <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto">
+                            <StackPanel Grid.Row="0" Grid.Column="0" Spacing="1" Margin="0,0,12,8">
+                                <TextBlock Text="Material Cost" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding MaterialCostText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="1" Spacing="1" Margin="0,0,12,8">
+                                <TextBlock Text="Job Cost" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding JobCostText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="2" Spacing="1" Margin="0,0,12,8">
+                                <TextBlock Text="Total Cost" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding TotalCostText}" FontWeight="Bold" FontSize="14"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="3" Spacing="1" Margin="0,0,0,8">
+                                <TextBlock Text="Sell Price" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding SellPriceText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="1" Margin="0,0,12,0">
+                                <TextBlock Text="Unit Cost" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding UnitCostText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="1" Margin="0,0,12,0">
+                                <TextBlock Text="Profit" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding ProfitText}" FontWeight="Bold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="2" Spacing="1" Margin="0,0,12,0">
+                                <TextBlock Text="ISK/hr" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding IskPerHourText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="3" Spacing="1">
+                                <TextBlock Text="Build Time" FontSize="10" Opacity="0.5"/>
+                                <TextBlock Text="{Binding BuildTimeText}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- No blueprint selected placeholder -->
+                <StackPanel VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            Spacing="8"
+                            IsVisible="{Binding SelectedBlueprint, Converter={x:Static ObjectConverters.IsNull}}">
+                    <TextBlock Text="Select a blueprint to view build details"
+                               FontSize="16" Opacity="0.5"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="Search or browse the tree on the left"
+                               FontSize="12" Opacity="0.4"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!-- Row 2: Status / error bar -->
+        <StackPanel Grid.Row="2" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusText}"
+                       IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Opacity="0.6"/>
+            <TextBlock Text="{Binding ErrorMessage}"
+                       IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Foreground="Red"/>
         </StackPanel>
     </Grid>
 </UserControl>

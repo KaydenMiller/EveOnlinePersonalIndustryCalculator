@@ -27,7 +27,8 @@
       "WebFetch(domain:dashboarddesignpatterns.github.io)",
       "WebFetch(domain:tulip.co)",
       "WebFetch(domain:evecookbook.com)",
-      "WebFetch(domain:ravworks.com)"
+      "WebFetch(domain:ravworks.com)",
+      "Bash(find /d/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry/ViewModels -name \"ViewModelBase.cs\" | head -1 | xargs cat)"
     ]
   }
 }
