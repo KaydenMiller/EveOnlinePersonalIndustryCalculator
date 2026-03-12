@@ -18,7 +18,16 @@
       "WebFetch(domain:github.com)",
       "Bash(dotnet ef migrations add:*)",
       "Bash(dotnet test:*)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "WebFetch(domain:wiki.eveuniversity.org)",
+      "WebFetch(domain:accountingprofessor.org)",
+      "WebFetch(domain:help.dbamanufacturing.com)",
+      "WebFetch(domain:retool.com)",
+      "WebFetch(domain:medium.com)",
+      "WebFetch(domain:dashboarddesignpatterns.github.io)",
+      "WebFetch(domain:tulip.co)",
+      "WebFetch(domain:evecookbook.com)",
+      "WebFetch(domain:ravworks.com)"
     ]
   }
 }

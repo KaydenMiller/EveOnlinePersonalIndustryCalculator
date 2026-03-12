@@ -133,6 +133,16 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
     [ObservableProperty]
     private bool _showIndicatorPanel;
 
+    [ObservableProperty]
+    private bool _showVolumeChart = true;
+
+    [ObservableProperty]
+    private bool _isResizing;
+
+    public bool ShowLowerPanel => ShowIndicatorPanel || ShowVolumeChart;
+    public bool ShowIndicatorPlaceholder => ShowIndicatorPanel && IsResizing;
+    public bool ShowVolumePlaceholder => ShowVolumeChart && IsResizing;
+
     public List<string> IndicatorOptions { get; } =
     [
         "None",
@@ -160,6 +170,7 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
     public event Action? StatusBarTextChanged;
 
     private CancellationTokenSource? _searchCts;
+    private bool _initializing;
     private long _currentTypeId;
     private long _currentRegionId;
     private List<MarketItemSummaryRow> _allItems = [];
@@ -180,11 +191,21 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
         _esi = esi;
         _sdeDb = sdeDb;
 
+        _initializing = true;
         SelectedStructure = _structureSettings.DefaultStructure ?? _structureSettings.Structures.FirstOrDefault();
-
         InitializeAxes();
-        _ = LoadMarketBrowserAsync();
         RestorePersistedState();
+        _initializing = false;
+
+        _ = InitializeAsync();
+    }
+
+    private async Task InitializeAsync()
+    {
+        await LoadMarketBrowserAsync();
+
+        if (_currentTypeId > 0)
+            await LoadHistoryAsync(_currentTypeId, SelectedItemName ?? "");
     }
 
     // --- Browser toggle ---
@@ -210,6 +231,25 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
     {
         ShowIndicatorPanel = value != "None";
         RebuildIndicators();
+    }
+
+    partial void OnShowIndicatorPanelChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLowerPanel));
+    }
+
+    partial void OnShowVolumeChartChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowLowerPanel));
+
+        if (!_initializing)
+            SaveState();
+    }
+
+    partial void OnIsResizingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowIndicatorPlaceholder));
+        OnPropertyChanged(nameof(ShowVolumePlaceholder));
     }
 
     private void RebuildIndicators()
@@ -291,6 +331,8 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
 
     partial void OnSelectedStructureChanged(KnownStructure? value)
     {
+        if (_initializing) return;
+
         _ = LoadMarketBrowserAsync();
 
         if (_currentTypeId > 0 && value is not null)
@@ -301,6 +343,8 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
 
     partial void OnSelectedDaysChanged(int value)
     {
+        if (_initializing) return;
+
         if (_currentTypeId > 0)
         {
             _ = LoadHistoryAsync(_currentTypeId, SelectedItemName ?? "");
@@ -884,6 +928,16 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
         _ = LoadHistoryAsync(typeId, typeName);
     }
 
+    /// <summary>
+    /// Forces LiveCharts to re-render by re-assigning all Series arrays.
+    /// Call after layout changes that transition charts from 0-height to visible.
+    /// </summary>
+    public void RefreshCharts()
+    {
+        if (_lastEntries.Count > 0)
+            BuildChart(_lastEntries, SelectedItemName ?? "");
+    }
+
     // --- State persistence ---
 
     private void SaveState()
@@ -895,6 +949,7 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
         prefs.LastPriceHistoryTypeName = SelectedItemName;
         prefs.LastPriceHistoryStructureId = SelectedStructure?.StructureId.Value;
         prefs.LastPriceHistoryDays = SelectedDays;
+        prefs.LastPriceHistoryShowVolume = ShowVolumeChart;
 
         if (prefs.PersistViewSelections)
             _preferencesService.Save();
@@ -908,6 +963,10 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
         if (!prefs.PersistViewSelections) return;
         if (!prefs.LastPriceHistoryTypeId.HasValue || string.IsNullOrEmpty(prefs.LastPriceHistoryTypeName)) return;
 
+        // Capture values before property setters trigger SaveState (which can null out prefs)
+        var typeId = prefs.LastPriceHistoryTypeId.Value;
+        var typeName = prefs.LastPriceHistoryTypeName;
+
         if (prefs.LastPriceHistoryStructureId.HasValue)
         {
             var structure = _structureSettings.Structures.FirstOrDefault(
@@ -919,6 +978,11 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
         if (prefs.LastPriceHistoryDays.HasValue && DayOptions.Contains(prefs.LastPriceHistoryDays.Value))
             SelectedDays = prefs.LastPriceHistoryDays.Value;
 
-        _ = LoadHistoryAsync(prefs.LastPriceHistoryTypeId.Value, prefs.LastPriceHistoryTypeName);
+        if (prefs.LastPriceHistoryShowVolume.HasValue)
+            ShowVolumeChart = prefs.LastPriceHistoryShowVolume.Value;
+
+        // Set state for InitializeAsync to pick up — don't fire async loads during init
+        _currentTypeId = typeId;
+        SelectedItemName = typeName;
     }
 }

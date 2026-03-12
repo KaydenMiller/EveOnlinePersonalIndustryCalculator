@@ -106,6 +106,7 @@ public class UserPreferences
     public string? LastPriceHistoryTypeName { get; set; }
     public long? LastPriceHistoryStructureId { get; set; }
     public int? LastPriceHistoryDays { get; set; }
+    public bool? LastPriceHistoryShowVolume { get; set; }
 
     // Trade Advisor
     public TradeAdvisorSettings TradeAdvisor { get; set; } = new();

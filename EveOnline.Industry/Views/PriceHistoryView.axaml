@@ -6,6 +6,7 @@
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
              xmlns:lvc="using:LiveChartsCore.SkiaSharpView.Avalonia"
              xmlns:ail="using:AsyncImageLoader"
+
              mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="800"
              x:Class="EveOnline.Industry.Views.PriceHistoryView"
              x:DataType="vm:PriceHistoryViewModel">
@@ -76,6 +77,12 @@
                                 <ComboBox ItemsSource="{Binding IndicatorOptions}"
                                           SelectedItem="{Binding SelectedIndicator}"
                                           MinWidth="180"/>
+
+                                <Separator/>
+
+                                <!-- Chart Layout -->
+                                <TextBlock Text="Chart Layout" FontWeight="SemiBold" FontSize="12" Opacity="0.7"/>
+                                <CheckBox Content="Show Volume Chart" IsChecked="{Binding ShowVolumeChart}"/>
                             </StackPanel>
                         </Flyout>
                     </Button.Flyout>
@@ -150,7 +157,13 @@
                           IsVisible="{Binding ShowBrowser}"/>
 
             <!-- Right Panel: Charts -->
-            <Grid Grid.Column="2" RowDefinitions="Auto,3*,Auto,Auto,*">
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="3*" MinHeight="100"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*" MinHeight="80"/>
+                </Grid.RowDefinitions>
 
                 <!-- Item Header (shown when item selected) -->
                 <Border Grid.Row="0" Padding="16,8"
@@ -168,7 +181,9 @@
                 </Border>
 
                 <!-- Candlestick Chart (with overlays) -->
-                <lvc:CartesianChart Grid.Row="1"
+                <lvc:CartesianChart x:Name="PriceChart"
+                                    Grid.Row="1"
+                                    MinHeight="100"
                                     Series="{Binding CandlestickSeries}"
                                     XAxes="{Binding PriceXAxes}"
                                     YAxes="{Binding PriceYAxes}"
@@ -177,34 +192,96 @@
                                     TooltipPosition="Top"
                                     LegendPosition="Hidden"/>
 
-                <!-- Oscillator / Lower Indicator Panel (collapsible) -->
-                <lvc:CartesianChart Grid.Row="2"
-                                    Series="{Binding OscillatorSeries}"
-                                    XAxes="{Binding OscillatorXAxes}"
-                                    YAxes="{Binding OscillatorYAxes}"
-                                    ZoomMode="X"
-                                    Margin="8,0,8,0"
-                                    TooltipPosition="Hidden"
-                                    LegendPosition="Hidden"
-                                    MinHeight="120"
-                                    MaxHeight="200"
-                                    IsVisible="{Binding ShowIndicatorPanel}"/>
-
-                <!-- Volume Stats -->
-                <Border Grid.Row="3" Padding="16,4"
-                        IsVisible="{Binding SelectedItemName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                    <TextBlock Text="{Binding VolumeStatsText}"
-                               FontSize="12" Opacity="0.7"/>
+                <!-- Resize placeholder: Price -->
+                <Border Grid.Row="1" Margin="8,0,8,0"
+                        Background="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                        Opacity="0.08" CornerRadius="4"
+                        IsVisible="{Binding IsResizing}">
+                    <TextBlock Text="Price" FontSize="14" Opacity="0.5"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>
 
-                <!-- Volume Chart -->
-                <lvc:CartesianChart Grid.Row="4"
-                                    Series="{Binding VolumeSeries}"
-                                    XAxes="{Binding VolumeXAxes}"
-                                    YAxes="{Binding VolumeYAxes}"
-                                    Margin="8,0,8,0"
-                                    TooltipPosition="Top"
-                                    LegendPosition="Hidden"/>
+                <!-- Horizontal GridSplitter between price and lower panel -->
+                <GridSplitter x:Name="ChartSplitter"
+                              Grid.Row="2"
+                              Height="10"
+                              ResizeDirection="Rows"
+                              Background="Transparent"
+                              IsVisible="{Binding ShowLowerPanel}">
+                    <GridSplitter.Template>
+                        <ControlTemplate>
+                            <Border Background="Transparent"
+                                    Height="10"
+                                    Cursor="SizeNorthSouth">
+                                <Border Height="3" Width="40"
+                                        CornerRadius="1.5"
+                                        Background="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        Opacity="0.6"/>
+                            </Border>
+                        </ControlTemplate>
+                    </GridSplitter.Template>
+                </GridSplitter>
+
+                <!-- Lower Panel: Indicator + Volume -->
+                <Grid x:Name="LowerPanelGrid" Grid.Row="3" MinHeight="80">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="0"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Oscillator / Indicator Chart -->
+                    <lvc:CartesianChart x:Name="IndicatorChart"
+                                        Grid.Row="0"
+                                        MinHeight="60"
+                                        Series="{Binding OscillatorSeries}"
+                                        XAxes="{Binding OscillatorXAxes}"
+                                        YAxes="{Binding OscillatorYAxes}"
+                                        ZoomMode="X"
+                                        Margin="8,0,8,0"
+                                        TooltipPosition="Top"
+                                        LegendPosition="Hidden"/>
+
+                    <!-- Resize placeholder: Indicator -->
+                    <Border Grid.Row="0" Margin="8,0,8,0"
+                            Background="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                            Opacity="0.08" CornerRadius="4"
+                            IsVisible="{Binding ShowIndicatorPlaceholder}">
+                        <TextBlock Text="{Binding SelectedIndicator}"
+                                   FontSize="14" Opacity="0.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+
+                    <!-- Volume Stats -->
+                    <Border Grid.Row="1" Padding="16,4"
+                            IsVisible="{Binding ShowVolumeChart}">
+                        <TextBlock Text="{Binding VolumeStatsText}"
+                                   FontSize="12" Opacity="0.7"
+                                   IsVisible="{Binding SelectedItemName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    </Border>
+
+                    <!-- Volume Chart -->
+                    <lvc:CartesianChart x:Name="VolumeChart"
+                                        Grid.Row="2"
+                                        MinHeight="60"
+                                        Series="{Binding VolumeSeries}"
+                                        XAxes="{Binding VolumeXAxes}"
+                                        YAxes="{Binding VolumeYAxes}"
+                                        Margin="8,0,8,0"
+                                        TooltipPosition="Top"
+                                        LegendPosition="Hidden"/>
+
+                    <!-- Resize placeholder: Volume -->
+                    <Border Grid.Row="2" Margin="8,0,8,0"
+                            Background="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                            Opacity="0.08" CornerRadius="4"
+                            IsVisible="{Binding ShowVolumePlaceholder}">
+                        <TextBlock Text="Volume" FontSize="14" Opacity="0.5"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </Grid>
             </Grid>
         </Grid>
     </Grid>
