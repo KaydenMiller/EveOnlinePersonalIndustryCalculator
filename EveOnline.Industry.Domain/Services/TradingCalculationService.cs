@@ -1,12 +1,11 @@
 using System;
 
-namespace EveOnline.Industry.Helpers;
+namespace EveOnline.Industry.Domain.Services;
 
 /// <summary>
-/// Pure calculation functions extracted from ViewModels for testability.
-/// These will move to Domain services in a future DDD refactoring phase.
+/// Pure domain calculation functions for trading, pricing, and market analysis.
 /// </summary>
-public static class TradingCalculations
+public static class TradingCalculationService
 {
     public static double CalculateBuyCost(double pricePerUnit, int units)
         => pricePerUnit * units;
@@ -40,4 +39,27 @@ public static class TradingCalculations
 
         return (bestSell.Value - bestBuy.Value) / bestSell.Value * 100.0;
     }
+
+    /// <summary>
+    /// Calculates Market Day Supply: sellVolume / dailyConsumption.
+    /// Returns null if dailyConsumption is zero or negative.
+    /// </summary>
+    public static double? CalculateMds(long sellVolume, int dailyConsumption)
+        => dailyConsumption > 0 ? (double)sellVolume / dailyConsumption : null;
+
+    /// <summary>
+    /// Calculates net margin after subtracting transport cost from gross margin.
+    /// Returns null if margin is null.
+    /// </summary>
+    public static double? CalculateNetMargin(double? margin, double transportCost)
+        => margin.HasValue ? margin.Value - transportCost : null;
+
+    /// <summary>
+    /// Calculates net margin as a percentage of source price.
+    /// Returns null if netMargin is null or sourcePrice is null/zero.
+    /// </summary>
+    public static double? CalculateNetMarginPercent(double? netMargin, double? sourcePrice)
+        => netMargin.HasValue && sourcePrice is > 0
+            ? netMargin.Value / sourcePrice.Value * 100.0
+            : null;
 }

@@ -12,6 +12,8 @@ using Avalonia.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Domain.Services;
+using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
@@ -518,22 +520,22 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         var brokerPct = _preferencesService.Preferences.DefaultBrokerFeePercent;
         var taxPct = _preferencesService.Preferences.DefaultSalesTaxPercent;
 
-        var buyCost = TradingCalculations.CalculateBuyCost(row.GetSourcePrice(_sourcePriceType) ?? 0, units);
-        var grossRevenue = TradingCalculations.CalculateGrossRevenue(row.GetDestPrice(_destPriceType) ?? 0, units);
+        var buyCost = TradingCalculationService.CalculateBuyCost(row.GetSourcePrice(_sourcePriceType) ?? 0, units);
+        var grossRevenue = TradingCalculationService.CalculateGrossRevenue(row.GetDestPrice(_destPriceType) ?? 0, units);
 
         double transportCost = 0;
         TransportRateType? rateType = null;
         if (SelectedHaulingRoute is not null && row.Volume.HasValue)
         {
-            var result = HaulingRateService.CalculateTotalTransportCost(SelectedHaulingRoute, row.Volume.Value, units);
+            var result = HaulingRoute.CalculateTotalTransportCost(SelectedHaulingRoute, row.Volume.Value, units);
             transportCost = result.Cost;
             rateType = result.RateType;
         }
 
-        var brokerFee = TradingCalculations.CalculateBrokerFee(grossRevenue, brokerPct);
-        var salesTax = TradingCalculations.CalculateSalesTax(grossRevenue, taxPct);
+        var brokerFee = TradingCalculationService.CalculateBrokerFee(grossRevenue, brokerPct);
+        var salesTax = TradingCalculationService.CalculateSalesTax(grossRevenue, taxPct);
         var totalCost = buyCost + transportCost + brokerFee + salesTax;
-        var netProfit = TradingCalculations.CalculateNetProfit(grossRevenue, totalCost);
+        var netProfit = TradingCalculationService.CalculateNetProfit(grossRevenue, totalCost);
         var cargoM3 = (row.Volume ?? 0) * units;
 
         TotalBuyCostText = buyCost.ToString("N0");
@@ -558,7 +560,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         if (SelectedHaulingRoute?.FullLoadCapacityM3 is > 0 && row.Volume is > 0
             && cargoM3 > SelectedHaulingRoute.FullLoadCapacityM3.Value)
         {
-            var maxUnits = TradingCalculations.CalculateMaxUnitsPerLoad(SelectedHaulingRoute.FullLoadCapacityM3.Value, row.Volume.Value);
+            var maxUnits = TradingCalculationService.CalculateMaxUnitsPerLoad(SelectedHaulingRoute.FullLoadCapacityM3.Value, row.Volume.Value);
             CargoWarningText = $"Exceeds max capacity ({SelectedHaulingRoute.FullLoadCapacityM3.Value:N0} m\u00b3). Max per load: {maxUnits:N0} units";
         }
         else
@@ -579,7 +581,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 
         if (cargoM3 > 0)
         {
-            var iskPerM3 = TradingCalculations.CalculateIskPerM3(netProfit, cargoM3);
+            var iskPerM3 = TradingCalculationService.CalculateIskPerM3(netProfit, cargoM3);
             IskPerM3Text = $"{iskPerM3:N0} ISK/m³";
         }
         else
@@ -628,13 +630,11 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         {
             if (SelectedHaulingRoute is not null && row.Volume.HasValue)
             {
-                var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
+                var transportCost = HaulingRoute.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
                 row.TransportCost = transportCost;
-                row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
+                row.NetMargin = TradingCalculationService.CalculateNetMargin(row.Margin, transportCost);
                 var srcPrice = row.GetSourcePrice(_sourcePriceType);
-                row.NetMarginPercent = row.NetMargin.HasValue && srcPrice is > 0
-                    ? row.NetMargin.Value / srcPrice.Value * 100.0
-                    : null;
+                row.NetMarginPercent = TradingCalculationService.CalculateNetMarginPercent(row.NetMargin, srcPrice);
             }
             else
             {
@@ -655,8 +655,8 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
         {
             if (daily.HasValue)
             {
-                row.SourceMds = (double)row.SourceSellVolume / daily.Value;
-                row.DestMds = (double)row.DestSellVolume / daily.Value;
+                row.SourceMds = TradingCalculationService.CalculateMds(row.SourceSellVolume, daily.Value);
+                row.DestMds = TradingCalculationService.CalculateMds(row.DestSellVolume, daily.Value);
             }
             else
             {
@@ -810,13 +810,11 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
                 {
                     if (row.Volume.HasValue)
                     {
-                        var transportCost = HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
+                        var transportCost = HaulingRoute.CalculatePerUnitCost(SelectedHaulingRoute, row.Volume.Value);
                         row.TransportCost = transportCost;
-                        row.NetMargin = row.Margin.HasValue ? row.Margin.Value - transportCost : null;
+                        row.NetMargin = TradingCalculationService.CalculateNetMargin(row.Margin, transportCost);
                         var srcPrice = row.GetSourcePrice(_sourcePriceType);
-                        row.NetMarginPercent = row.NetMargin.HasValue && srcPrice is > 0
-                            ? row.NetMargin.Value / srcPrice.Value * 100.0
-                            : null;
+                        row.NetMarginPercent = TradingCalculationService.CalculateNetMarginPercent(row.NetMargin, srcPrice);
                     }
                 }
             }
@@ -826,8 +824,8 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
             {
                 foreach (var row in rows)
                 {
-                    row.SourceMds = (double)row.SourceSellVolume / daily;
-                    row.DestMds = (double)row.DestSellVolume / daily;
+                    row.SourceMds = TradingCalculationService.CalculateMds(row.SourceSellVolume, daily);
+                    row.DestMds = TradingCalculationService.CalculateMds(row.DestSellVolume, daily);
                 }
             }
 

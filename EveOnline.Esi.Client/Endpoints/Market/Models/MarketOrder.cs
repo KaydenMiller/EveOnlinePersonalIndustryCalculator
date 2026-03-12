@@ -58,7 +58,7 @@ public class MarketOrder
     /// The type ID of the item transacted in this order
     /// </summary>
     [JsonPropertyName("type_id")]
-    public MarketGroupId MarketGroupId { get; set; }
+    public TypeId EsiTypeId { get; set; }
 
     /// <summary>
     /// Quantity of items still required or offered

@@ -183,7 +183,7 @@ public sealed class MarketSyncService
 
                 // Resolve type info from SDE
                 var typeIds = allOrders
-                    .Select(o => (int)o.MarketGroupId.Value)
+                    .Select(o => (int)o.EsiTypeId.Value)
                     .Distinct()
                     .ToList();
 
@@ -239,7 +239,7 @@ public sealed class MarketSyncService
 
                 foreach (var order in allOrders)
                 {
-                    var typeId = (int)order.MarketGroupId.Value;
+                    var typeId = (int)order.EsiTypeId.Value;
                     var info = typeInfos.GetValueOrDefault(typeId);
                     var typeName = info?.TypeName ?? $"Unknown ({typeId})";
                     var mgId = info?.MarketGroupId;
@@ -262,6 +262,8 @@ public sealed class MarketSyncService
                     market.AddOrder(typeId, typeName, pathSegments, orderInfo, volume);
                 }
 
+                market.MarkSynced();
+
                 // Persist to database with per-batch progress
                 var structureSaveStart = saveStart + saveBudget * structureIndex / structures.Count;
                 var structureSaveBudget = saveBudget / structures.Count;
@@ -276,6 +278,13 @@ public sealed class MarketSyncService
                 // Run on thread pool — SQLite async is synchronous under the hood,
                 // which blocks the UI thread and prevents Progress<T> callbacks from processing.
                 await Task.Run(() => _repository.ReplaceAsync(market, saveProgress));
+
+                // Dispatch and clear domain events
+                foreach (var domainEvent in market.DomainEvents)
+                {
+                    _logger.LogDebug("Domain event: {EventType}", domainEvent.GetType().Name);
+                }
+                market.ClearDomainEvents();
 
                 _logger.LogInformation(
                     "Synced {StructureName}: {OrderCount} orders across {ItemCount} item types",

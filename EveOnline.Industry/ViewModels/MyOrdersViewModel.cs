@@ -77,6 +77,6 @@ public partial class MyOrdersViewModel : ViewModelBase
     private async Task OpenMarketInGame(CharacterMarketOrder? row)
     {
         if (row is null) return;
-        await _esi.Ui.OpenMarketDetailsAsync((int)row.MarketGroupId.Value);
+        await _esi.Ui.OpenMarketDetailsAsync((int)row.EsiTypeId.Value);
     }
 }

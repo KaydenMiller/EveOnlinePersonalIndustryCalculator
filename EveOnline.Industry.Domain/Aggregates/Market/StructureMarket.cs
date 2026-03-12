@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations.Schema;
 using EveOnline.Core.Ids;
+using EveOnline.Industry.Domain.Events;
 using NodaTime;
 using NodaTime.Extensions;
 
@@ -48,6 +49,14 @@ public sealed class StructureMarket : AggregateRoot<StructureId>
 
         item.AddOrder(order);
         TotalOrderCount++;
+    }
+
+    /// <summary>
+    /// Marks this aggregate as synced and raises a MarketDataSyncedEvent.
+    /// </summary>
+    public void MarkSynced()
+    {
+        AddDomainEvent(new MarketDataSyncedEvent(StructureId, TotalOrderCount, SyncedAt));
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 ﻿using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Aggregates.Market;
+using EveOnline.Industry.Domain.Aggregates.MarketHistory;
 using EveOnline.Industry.Domain.Entities.Ids;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using Microsoft.EntityFrameworkCore;

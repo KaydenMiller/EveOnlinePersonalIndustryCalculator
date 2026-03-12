@@ -76,7 +76,7 @@
                 </Style>
             </DataGrid.Styles>
             <DataGrid.Columns>
-                <DataGridTextColumn Header="Type ID" Binding="{Binding MarketGroupId}" Width="80"/>
+                <DataGridTextColumn Header="Type ID" Binding="{Binding EsiTypeId}" Width="80"/>
                 <DataGridCheckBoxColumn Header="Buy" Binding="{Binding IsBuyOrder}" Width="50"/>
                 <DataGridTextColumn Header="Price" Binding="{Binding PerUnitPrice, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="120"
                                     CellStyleClasses="right"/>

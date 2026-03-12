@@ -1,10 +1,11 @@
 ﻿using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
+using EveOnline.Industry.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
-public class CharacterRepository
+public class CharacterRepository : ICharacterRepository
 {
     private readonly LocalDbContext _dbContext;
 

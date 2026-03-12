@@ -8,6 +8,8 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Domain.Services;
+using EveOnline.Industry.Domain.Specifications;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
@@ -331,7 +333,7 @@ public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
         BuyVolumeText = item.TotalBuyVolume.ToString("N0");
         VolumeM3Text = item.Volume?.ToString("N2") ?? "—";
 
-        var spread = TradingCalculations.CalculateSpread(item.BestSellPrice, item.BestBuyPrice);
+        var spread = TradingCalculationService.CalculateSpread(item.BestSellPrice, item.BestBuyPrice);
         SpreadText = spread.HasValue ? $"{spread.Value:N1}%" : "—";
     }
 
@@ -468,60 +470,45 @@ public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
 
     private List<MarketItemSummaryRow> ApplyItemFilters(List<MarketItemSummaryRow> items)
     {
-        var minSell = _minSellPrice.AsDouble();
-        var maxSell = _maxSellPrice.AsDouble();
-        var minBuy = _minBuyPrice.AsDouble();
-        var maxBuy = _maxBuyPrice.AsDouble();
-        var minSellVol = _minSellVolume.AsLong();
-        var maxSellVol = _maxSellVolume.AsLong();
-        var minBuyVol = _minBuyVolume.AsLong();
-        var maxBuyVol = _maxBuyVolume.AsLong();
+        var specs = new List<ISpecification<MarketItemSummaryRow>>();
 
         // Excluded items
         var excluded = _preferencesService?.Preferences.ExcludedTypeIds;
+        if (excluded is not null && excluded.Count > 0)
+            specs.Add(new ExcludedTypesSpecification<MarketItemSummaryRow>(
+                r => r.TypeId, excluded.ToHashSet()));
 
-        var hasAnyFilter = minSell.HasValue || maxSell.HasValue
-            || minBuy.HasValue || maxBuy.HasValue
-            || minSellVol.HasValue || maxSellVol.HasValue
-            || minBuyVol.HasValue || maxBuyVol.HasValue
-            || _hideNoSell.IsChecked || _hideNoBuy.IsChecked
-            || (excluded is not null && excluded.Count > 0);
+        // Toggle filters: hide items with no sell/buy orders
+        if (_hideNoSell.IsChecked)
+            specs.Add(new VolumeRangeSpecification<MarketItemSummaryRow>(
+                r => r.SellOrderCount, min: 1, max: null));
+        if (_hideNoBuy.IsChecked)
+            specs.Add(new VolumeRangeSpecification<MarketItemSummaryRow>(
+                r => r.BuyOrderCount, min: 1, max: null));
 
-        if (!hasAnyFilter)
+        // Price range filters
+        var sellPriceSpec = new PriceRangeSpecification<MarketItemSummaryRow>(
+            r => r.BestSellPrice, _minSellPrice.AsDouble(), _maxSellPrice.AsDouble());
+        if (sellPriceSpec.HasFilter) specs.Add(sellPriceSpec);
+
+        var buyPriceSpec = new PriceRangeSpecification<MarketItemSummaryRow>(
+            r => r.BestBuyPrice, _minBuyPrice.AsDouble(), _maxBuyPrice.AsDouble());
+        if (buyPriceSpec.HasFilter) specs.Add(buyPriceSpec);
+
+        // Volume range filters
+        var sellVolSpec = new VolumeRangeSpecification<MarketItemSummaryRow>(
+            r => r.TotalSellVolume, _minSellVolume.AsLong(), _maxSellVolume.AsLong());
+        if (sellVolSpec.HasFilter) specs.Add(sellVolSpec);
+
+        var buyVolSpec = new VolumeRangeSpecification<MarketItemSummaryRow>(
+            r => r.TotalBuyVolume, _minBuyVolume.AsLong(), _maxBuyVolume.AsLong());
+        if (buyVolSpec.HasFilter) specs.Add(buyVolSpec);
+
+        if (specs.Count == 0)
             return items;
 
-        return items.Where(item =>
-        {
-            if (excluded is not null && excluded.Contains(item.TypeId))
-                return false;
-
-            if (_hideNoSell.IsChecked && item.SellOrderCount == 0)
-                return false;
-            if (_hideNoBuy.IsChecked && item.BuyOrderCount == 0)
-                return false;
-
-            if (minSell.HasValue && (!item.BestSellPrice.HasValue || item.BestSellPrice.Value < minSell.Value))
-                return false;
-            if (maxSell.HasValue && (!item.BestSellPrice.HasValue || item.BestSellPrice.Value > maxSell.Value))
-                return false;
-
-            if (minBuy.HasValue && (!item.BestBuyPrice.HasValue || item.BestBuyPrice.Value < minBuy.Value))
-                return false;
-            if (maxBuy.HasValue && (!item.BestBuyPrice.HasValue || item.BestBuyPrice.Value > maxBuy.Value))
-                return false;
-
-            if (minSellVol.HasValue && item.TotalSellVolume < minSellVol.Value)
-                return false;
-            if (maxSellVol.HasValue && item.TotalSellVolume > maxSellVol.Value)
-                return false;
-
-            if (minBuyVol.HasValue && item.TotalBuyVolume < minBuyVol.Value)
-                return false;
-            if (maxBuyVol.HasValue && item.TotalBuyVolume > maxBuyVol.Value)
-                return false;
-
-            return true;
-        }).ToList();
+        var composite = new AndSpecification<MarketItemSummaryRow>(specs);
+        return items.Where(composite.IsSatisfiedBy).ToList();
     }
 
     private async Task RebuildTreeAsync(CancellationToken token = default)

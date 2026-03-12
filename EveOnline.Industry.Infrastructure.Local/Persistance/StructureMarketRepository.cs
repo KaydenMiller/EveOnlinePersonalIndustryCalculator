@@ -2,6 +2,7 @@ using System.Text;
 using Dapper;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates.Market;
+using EveOnline.Industry.Domain.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NodaTime;
@@ -9,7 +10,7 @@ using NodaTime.Text;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
-public class StructureMarketRepository
+public class StructureMarketRepository : IStructureMarketRepository
 {
     // Must match the pattern used by EntityFrameworkCore.Sqlite.NodaTime
     private static readonly InstantPattern SqliteInstantPattern =

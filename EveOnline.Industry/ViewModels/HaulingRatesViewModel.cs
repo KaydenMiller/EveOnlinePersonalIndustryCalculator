@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;

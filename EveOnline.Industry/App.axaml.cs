@@ -11,6 +11,7 @@ using EveOnline.Esi.Client;
 using EveOnline.Esi.Client.Extensions.DependencyInjection;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Infrastructure.Local;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.StaticData.Infrastructure;
 using EveOnline.Industry.Helpers;
@@ -97,7 +98,9 @@ public partial class App : Application
         services.AddSingleton<HaulingRateService>(sp =>
             new HaulingRateService(sp.GetRequiredService<UserPreferencesService>()));
         services.AddSingleton<StructureMarketRepository>();
+        services.AddSingleton<IStructureMarketRepository>(sp => sp.GetRequiredService<StructureMarketRepository>());
         services.AddSingleton<MarketHistoryRepository>();
+        services.AddSingleton<IMarketHistoryRepository>(sp => sp.GetRequiredService<MarketHistoryRepository>());
         services.AddSingleton<MarketSyncService>();
         services.AddHttpClient("sde", client =>
         {
@@ -105,6 +108,7 @@ public partial class App : Application
         });
         services.AddTransient<MainViewModel>();
         services.AddSingleton<CharacterRepository>();
+        services.AddSingleton<ICharacterRepository>(sp => sp.GetRequiredService<CharacterRepository>());
         services.AddLocalDatabase("./localdata.db");
         var sdePath = Path.Combine(System.AppContext.BaseDirectory, "Assets", "sde", "evedata.sqlite");
         services.AddDbContext<EveOnlineDbContext>(options =>

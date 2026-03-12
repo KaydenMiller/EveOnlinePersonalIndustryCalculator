@@ -33,7 +33,7 @@ public static class KeyBindingHelper
 
     public static IEnumerable<(string header, string value)> FormatMyOrderRow(CharacterMarketOrder row)
     {
-        yield return ("Type ID", row.MarketGroupId.Value.ToString());
+        yield return ("Type ID", row.EsiTypeId.Value.ToString());
         yield return ("Price", row.PerUnitPrice.ToString("N2"));
         yield return ("Volume", $"{row.VolumeRemaining}/{row.VolumeTotal}");
         yield return ("Buy/Sell", row.IsBuyOrder ? "Buy" : "Sell");

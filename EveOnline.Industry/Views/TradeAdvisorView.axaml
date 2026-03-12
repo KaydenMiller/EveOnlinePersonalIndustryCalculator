@@ -4,6 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
              xmlns:svc="clr-namespace:EveOnline.Industry.Services"
+             xmlns:domain="clr-namespace:EveOnline.Industry.Domain.ValueObjects;assembly=EveOnline.Industry.Domain"
              xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
              xmlns:controls="clr-namespace:EveOnline.Industry.Controls"
              xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
@@ -72,7 +73,7 @@
                               PlaceholderText="None"
                               MinWidth="250">
                         <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="svc:HaulingRoute">
+                            <DataTemplate x:DataType="domain:HaulingRoute">
                                 <TextBlock Text="{Binding DisplayName}"/>
                             </DataTemplate>
                         </ComboBox.ItemTemplate>

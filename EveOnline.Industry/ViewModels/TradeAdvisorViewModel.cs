@@ -10,6 +10,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Domain.Aggregates.MarketHistory;
+using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
@@ -238,7 +240,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
 
                 // Estimate per-unit total cost including fees to respect budget
                 var transportPerUnit = SelectedHaulingRoute is not null
-                    ? HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, volumePerUnit)
+                    ? HaulingRoute.CalculatePerUnitCost(SelectedHaulingRoute, volumePerUnit)
                     : 0.0;
                 var feesPctPerUnit = sellPrice.Value * (brokerPct + taxPct);
                 var costPerUnit = buyPrice.Value + transportPerUnit + feesPctPerUnit;
@@ -375,7 +377,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
                 TransportRateType? rateType = null;
                 if (SelectedHaulingRoute is not null)
                 {
-                    var result = HaulingRateService.CalculateTotalTransportCost(
+                    var result = HaulingRoute.CalculateTotalTransportCost(
                         SelectedHaulingRoute, raw.VolumePerUnit, units);
                     transportCost = result.Cost;
                     rateType = result.RateType;
@@ -393,7 +395,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
                     grossRevenue = raw.SellPricePerUnit * units;
                     if (SelectedHaulingRoute is not null)
                     {
-                        var r = HaulingRateService.CalculateTotalTransportCost(
+                        var r = HaulingRoute.CalculateTotalTransportCost(
                             SelectedHaulingRoute, raw.VolumePerUnit, units);
                         transportCost = r.Cost;
                         rateType = r.RateType;
@@ -506,7 +508,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
 
             // Estimate per-unit total cost to respect remaining budget
             var transportPerUnit = SelectedHaulingRoute is not null
-                ? HaulingRateService.CalculatePerUnitCost(SelectedHaulingRoute, item.VolumePerUnit)
+                ? HaulingRoute.CalculatePerUnitCost(SelectedHaulingRoute, item.VolumePerUnit)
                 : 0.0;
             var feesPctPerUnit = item.SellPricePerUnit * (brokerPct + taxPct);
             var costPerUnit = item.BuyPricePerUnit + transportPerUnit + feesPctPerUnit;
@@ -525,7 +527,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
             TransportRateType? rateType = null;
             if (SelectedHaulingRoute is not null)
             {
-                var result = HaulingRateService.CalculateTotalTransportCost(
+                var result = HaulingRoute.CalculateTotalTransportCost(
                     SelectedHaulingRoute, item.VolumePerUnit, units);
                 transportCost = result.Cost;
                 rateType = result.RateType;
@@ -543,7 +545,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
                 grossRevenue = item.SellPricePerUnit * units;
                 if (SelectedHaulingRoute is not null)
                 {
-                    var r = HaulingRateService.CalculateTotalTransportCost(
+                    var r = HaulingRoute.CalculateTotalTransportCost(
                         SelectedHaulingRoute, item.VolumePerUnit, units);
                     transportCost = r.Cost;
                     rateType = r.RateType;

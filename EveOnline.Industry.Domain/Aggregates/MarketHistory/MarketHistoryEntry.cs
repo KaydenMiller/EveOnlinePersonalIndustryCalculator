@@ -1,4 +1,4 @@
-namespace EveOnline.Industry.Infrastructure.Local.Persistance;
+namespace EveOnline.Industry.Domain.Aggregates.MarketHistory;
 
 /// <summary>
 /// Persisted daily market history entry from ESI.

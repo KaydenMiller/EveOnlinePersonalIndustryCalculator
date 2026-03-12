@@ -1,10 +1,12 @@
 using Dapper;
+using EveOnline.Industry.Domain.Aggregates.MarketHistory;
+using EveOnline.Industry.Domain.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
-public class MarketHistoryRepository
+public class MarketHistoryRepository : IMarketHistoryRepository
 {
     private readonly LocalDbContext _dbContext;
     private readonly string _readConnectionString;

@@ -17,7 +17,8 @@
       "WebFetch(domain:forums.eveonline.com)",
       "WebFetch(domain:github.com)",
       "Bash(dotnet ef migrations add:*)",
-      "Bash(dotnet test:*)"
+      "Bash(dotnet test:*)",
+      "Bash(grep:*)"
     ]
   }
 }

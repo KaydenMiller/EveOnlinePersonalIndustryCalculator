@@ -1,4 +1,4 @@
-using EveOnline.Industry.Services;
+using EveOnline.Industry.Domain.ValueObjects;
 
 namespace EveOnline.Industry.Tests.Unit;
 
@@ -52,7 +52,7 @@ public class HaulingRateServiceTests
     public async Task CalculatePerUnitCost_NoFullLoad_ReturnsPerM3Cost()
     {
         var route = CreateRoute(perM3Rate: 500);
-        var cost = HaulingRateService.CalculatePerUnitCost(route, 10.0);
+        var cost = HaulingRoute.CalculatePerUnitCost(route, 10.0);
         await Assert.That(cost).IsEqualTo(5_000);
     }
 
@@ -62,7 +62,7 @@ public class HaulingRateServiceTests
         // Per m³: 500 * 10 = 5000
         // Full load effective: 50000/100000 * 10 = 5.0 → cheaper
         var route = CreateRoute(perM3Rate: 500, fullLoadRate: 50_000, fullLoadCapacityM3: 100_000);
-        var cost = HaulingRateService.CalculatePerUnitCost(route, 10.0);
+        var cost = HaulingRoute.CalculatePerUnitCost(route, 10.0);
         await Assert.That(cost).IsEqualTo(5.0);
     }
 
@@ -75,7 +75,7 @@ public class HaulingRateServiceTests
         // Per m³: 0.1 * 10 = 1.0
         // Full load effective: 50000/100000 * 10 = 5.0
         var route = CreateRoute(perM3Rate: 0.1, fullLoadRate: 50_000, fullLoadCapacityM3: 100_000);
-        var cost = HaulingRateService.CalculatePerUnitCost(route, 10.0);
+        var cost = HaulingRoute.CalculatePerUnitCost(route, 10.0);
         await Assert.That(cost).IsEqualTo(1.0);
     }
 
@@ -83,7 +83,7 @@ public class HaulingRateServiceTests
     public async Task CalculatePerUnitCost_ZeroVolume_ReturnsZero()
     {
         var route = CreateRoute(perM3Rate: 500);
-        var cost = HaulingRateService.CalculatePerUnitCost(route, 0);
+        var cost = HaulingRoute.CalculatePerUnitCost(route, 0);
         await Assert.That(cost).IsEqualTo(0);
     }
 
@@ -93,7 +93,7 @@ public class HaulingRateServiceTests
     public async Task CalculateTotalTransportCost_BasicPerM3_ReturnsPerM3Cost()
     {
         var route = CreateRoute(perM3Rate: 500, minimumRate: 0);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 10.0, 5);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 10.0, 5);
         // 10.0 * 5 = 50 m³, 500 * 50 = 25000
         await Assert.That(cost).IsEqualTo(25_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.PerM3);
@@ -103,7 +103,7 @@ public class HaulingRateServiceTests
     public async Task CalculateTotalTransportCost_MinimumRateFloor_ReturnsMinimum()
     {
         var route = CreateRoute(perM3Rate: 1, minimumRate: 10_000);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 1.0, 5);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 1.0, 5);
         // 1 * 5 = 5 m³, 1 * 5 = 5 ISK < 10000 minimum
         await Assert.That(cost).IsEqualTo(10_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.Minimum);
@@ -115,7 +115,7 @@ public class HaulingRateServiceTests
         // Per m³: 500 * 100 * 10 = 500_000
         // Full load: ceil(1000/60000) * 20_000 = 1 * 20_000 = 20_000
         var route = CreateRoute(perM3Rate: 500, minimumRate: 0, fullLoadRate: 20_000, fullLoadCapacityM3: 60_000);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 100.0, 10);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 100.0, 10);
         await Assert.That(cost).IsEqualTo(20_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.FullLoad);
     }
@@ -126,7 +126,7 @@ public class HaulingRateServiceTests
         // Per m³: 1 * 1 * 1 = 1, but minimum 10000
         // Full load: ceil(1/60000) * 100_000 = 1 * 100_000 = 100_000
         var route = CreateRoute(perM3Rate: 1, minimumRate: 10_000, fullLoadRate: 100_000, fullLoadCapacityM3: 60_000);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 1.0, 1);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 1.0, 1);
         // Per m³ raw: 1*1*1 = 1, but minimum floor → 10_000
         // Full load: ceil(1/60000) * 100_000 = 100_000
         // 10_000 < 100_000, so minimum wins
@@ -142,7 +142,7 @@ public class HaulingRateServiceTests
         // Full load cost: 3 * 10_000 = 30_000
         // Per m³: 500 * 2000 = 1_000_000
         var route = CreateRoute(perM3Rate: 500, minimumRate: 0, fullLoadRate: 10_000, fullLoadCapacityM3: 800);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 100.0, 20);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 100.0, 20);
         await Assert.That(cost).IsEqualTo(30_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.FullLoad);
     }
@@ -151,7 +151,7 @@ public class HaulingRateServiceTests
     public async Task CalculateTotalTransportCost_ZeroVolume_ReturnsZeroOrMinimum()
     {
         var route = CreateRoute(perM3Rate: 500, minimumRate: 10_000);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 0, 10);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 0, 10);
         // 0 m³ * 500 = 0 < 10000 minimum
         await Assert.That(cost).IsEqualTo(10_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.Minimum);
@@ -161,7 +161,7 @@ public class HaulingRateServiceTests
     public async Task CalculateTotalTransportCost_ZeroUnits_ReturnsZeroOrMinimum()
     {
         var route = CreateRoute(perM3Rate: 500, minimumRate: 10_000);
-        var (cost, rateType) = HaulingRateService.CalculateTotalTransportCost(route, 10.0, 0);
+        var (cost, rateType) = HaulingRoute.CalculateTotalTransportCost(route, 10.0, 0);
         // 10 * 0 = 0 m³ → 500 * 0 = 0 < 10000
         await Assert.That(cost).IsEqualTo(10_000);
         await Assert.That(rateType).IsEqualTo(TransportRateType.Minimum);
