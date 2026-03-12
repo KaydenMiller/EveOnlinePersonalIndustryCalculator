@@ -374,6 +374,13 @@ public partial class MainViewModel : ViewModelBase
 
         _allNavigationItems.Add(new NavigationItem
         {
+            Label = "Indicator Guide",
+            IconGlyph = "\uE897",
+            Factory = () => new IndicatorGuideViewModel()
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
             Label = "Settings",
             Factory = () => _esi is not null && _authenticatedCharacterId is not null && _preferencesService is not null
                 ? new SettingsViewModel(_structureSettings, _themeService, _preferencesService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService, _sdeDb, _marketRepository)

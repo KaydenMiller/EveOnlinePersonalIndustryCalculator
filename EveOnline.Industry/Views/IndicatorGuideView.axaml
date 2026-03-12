@@ -1,0 +1,295 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="1200"
+             x:Class="EveOnline.Industry.Views.IndicatorGuideView"
+             x:DataType="vm:IndicatorGuideViewModel">
+
+    <UserControl.Styles>
+        <!-- Section header -->
+        <Style Selector="TextBlock.section-header">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,24,0,8"/>
+        </Style>
+
+        <!-- Indicator name -->
+        <Style Selector="TextBlock.indicator-name">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,12,0,2"/>
+        </Style>
+
+        <!-- Description text -->
+        <Style Selector="TextBlock.desc">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Opacity" Value="0.85"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+        </Style>
+
+        <!-- Tip text -->
+        <Style Selector="TextBlock.tip">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Opacity" Value="0.6"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+
+        <!-- Color swatch -->
+        <Style Selector="Border.swatch">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="12"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer Padding="32,16,32,32">
+        <StackPanel MaxWidth="750" Spacing="0">
+
+            <!-- Title -->
+            <TextBlock Text="Technical Indicator Guide"
+                       FontSize="24" FontWeight="Bold" Margin="0,0,0,4"/>
+            <TextBlock Text="Reference for the indicators available on the Price History chart."
+                       Opacity="0.6" FontSize="13" Margin="0,0,0,16" TextWrapping="Wrap"/>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <TextBlock Classes="section-header" Text="Price Overlays"/>
+            <TextBlock Classes="desc"
+                       Text="These are drawn directly on the candlestick chart. Enable them from the Indicators button in the header bar."/>
+
+            <!-- SMA -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FFEB3B"/>
+                <TextBlock Classes="indicator-name" Text="SMA 20"/>
+                <TextBlock Classes="indicator-name" Text="  /  " Opacity="0.4"/>
+                <Border Classes="swatch" Background="#FF9800"/>
+                <TextBlock Classes="indicator-name" Text="SMA 50"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Simple Moving Average. For each day, it calculates the arithmetic mean of the closing price over the last N days. The line smooths out daily noise and reveals the underlying trend direction."/>
+            <TextBlock Classes="tip"
+                       Text="SMA 20 (short-term) reacts faster to price changes. SMA 50 (medium-term) shows a broader trend. When the shorter SMA crosses above the longer one, it's called a 'golden cross' (bullish). The reverse is a 'death cross' (bearish)."/>
+
+            <!-- EMA -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#00BCD4"/>
+                <TextBlock Classes="indicator-name" Text="EMA 12"/>
+                <TextBlock Classes="indicator-name" Text="  /  " Opacity="0.4"/>
+                <Border Classes="swatch" Background="#E91E63"/>
+                <TextBlock Classes="indicator-name" Text="EMA 26"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Exponential Moving Average. Like SMA but gives more weight to recent prices, making it more responsive to new information. The multiplier factor is 2/(period+1)."/>
+            <TextBlock Classes="tip"
+                       Text="EMA 12 and EMA 26 are the same periods used by the MACD indicator. If EMA 12 is above EMA 26, momentum is bullish. These react faster than SMA to sudden price moves — useful for EVE items that spike after patch notes or wars."/>
+
+            <!-- Bollinger Bands -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#6495ED"/>
+                <TextBlock Classes="indicator-name" Text="Bollinger Bands"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Three lines: a 20-day SMA in the center, with an upper and lower band placed 2 standard deviations away. The bands widen when volatility increases and narrow when it decreases."/>
+            <TextBlock Classes="tip"
+                       Text="When bands squeeze tight (narrow), expect a breakout soon. Price touching the upper band doesn't automatically mean 'sell' — in a strong uptrend, price can 'walk the band'. Look for price moving outside the bands and then returning as a potential reversal signal."/>
+
+            <!-- Parabolic SAR -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FFFFFF"/>
+                <TextBlock Classes="indicator-name" Text="Parabolic SAR"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Stop And Reverse. Plots dots above or below the price to indicate trend direction. Dots below price = uptrend. Dots above price = downtrend. The dots accelerate toward price over time."/>
+            <TextBlock Classes="tip"
+                       Text="Best used in trending markets. When the dots flip from below to above the price (or vice versa), it signals a potential trend reversal. Works poorly in sideways/choppy markets where it generates frequent false signals."/>
+
+            <!-- Donchian Channels -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#009688"/>
+                <TextBlock Classes="indicator-name" Text="Donchian Channels"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Two lines showing the highest high and lowest low over the last 20 days. This creates a price channel that captures the full trading range."/>
+            <TextBlock Classes="tip"
+                       Text="A breakout above the upper channel suggests a new uptrend forming. A break below the lower channel suggests a downtrend. The channel width shows recent volatility. In EVE, useful for identifying when an item breaks out of its normal trading range after a patch or event."/>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <TextBlock Classes="section-header" Text="Momentum Oscillators"/>
+            <TextBlock Classes="desc"
+                       Text="These appear in a separate panel below the price chart. Select one at a time from the 'Lower Panel' dropdown in the Indicators menu."/>
+
+            <!-- RSI -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FFEB3B"/>
+                <TextBlock Classes="indicator-name" Text="RSI (Relative Strength Index)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Measures the speed and magnitude of recent price changes on a scale from 0 to 100. Calculated over 14 days using the ratio of average gains to average losses."/>
+            <TextBlock Classes="tip"
+                       Text="Above 70 = overbought (price may be due for a pullback). Below 30 = oversold (price may be due for a bounce). In EVE, RSI works well for stable, high-volume items like minerals and T1 ships. Low-volume items can stay overbought/oversold for extended periods."/>
+
+            <!-- MACD -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#6495ED"/>
+                <TextBlock Classes="indicator-name" Text="MACD"/>
+                <TextBlock Classes="indicator-name" Text="  /  " Opacity="0.4"/>
+                <Border Classes="swatch" Background="#FF9800"/>
+                <TextBlock Classes="indicator-name" Text="Signal"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Moving Average Convergence Divergence. The MACD line (blue) is the difference between EMA 12 and EMA 26. The Signal line (orange) is a 9-day EMA of the MACD line. The histogram shows the difference between them."/>
+            <TextBlock Classes="tip"
+                       Text="When MACD crosses above the signal line = bullish momentum. Below = bearish. The histogram growing taller means momentum is strengthening. A common strategy: buy when MACD crosses above signal, sell when it crosses below. Works best on items with clear trends."/>
+
+            <!-- Stochastic -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#6495ED"/>
+                <TextBlock Classes="indicator-name" Text="Stochastic Oscillator"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Compares the current closing price to its price range over 14 days. %K is the main line (0-100), %D is a 3-day smoothed average of %K."/>
+            <TextBlock Classes="tip"
+                       Text="Above 80 = overbought, below 20 = oversold. When %K crosses above %D in the oversold zone, it's a buy signal. When %K crosses below %D in the overbought zone, it's a sell signal. More sensitive than RSI — generates more signals but also more false signals."/>
+
+            <!-- ROC -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#00BCD4"/>
+                <TextBlock Classes="indicator-name" Text="ROC (Rate of Change)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="The percentage change in price compared to 12 days ago. Positive values mean the price is higher than 12 days ago; negative means lower."/>
+            <TextBlock Classes="tip"
+                       Text="Simple momentum measure. Useful for spotting when an item's price move is accelerating or decelerating. A ROC crossing above zero is bullish; crossing below is bearish. Extreme values may indicate an overextended move that could reverse."/>
+
+            <!-- CCI -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#9C27B0"/>
+                <TextBlock Classes="indicator-name" Text="CCI (Commodity Channel Index)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Measures how far the current price deviates from its statistical mean over 20 days. Uses the 'typical price' (average of high, low, and close)."/>
+            <TextBlock Classes="tip"
+                       Text="Above +100 = strong uptrend / overbought. Below -100 = strong downtrend / oversold. Originally designed for commodities with cyclical patterns — works well for EVE materials that follow supply/demand cycles (e.g., minerals, PI goods)."/>
+
+            <!-- ADX -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FFEB3B"/>
+                <TextBlock Classes="indicator-name" Text="ADX"/>
+                <TextBlock Classes="indicator-name" Text="  /  " Opacity="0.4"/>
+                <Border Classes="swatch" Background="#4CAF50"/>
+                <TextBlock Classes="indicator-name" Text="+DI"/>
+                <TextBlock Classes="indicator-name" Text="  /  " Opacity="0.4"/>
+                <Border Classes="swatch" Background="#F44336"/>
+                <TextBlock Classes="indicator-name" Text="-DI"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Average Directional Index. Measures trend strength (not direction) on a 0-100 scale. +DI (green) shows upward pressure, -DI (red) shows downward pressure."/>
+            <TextBlock Classes="tip"
+                       Text="ADX above 25 = strong trend (either up or down). Below 20 = weak/no trend. Use +DI and -DI to determine direction: +DI above -DI = uptrend, -DI above +DI = downtrend. Helpful for deciding whether to use trend-following strategies or range-trading strategies."/>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <TextBlock Classes="section-header" Text="Volume Indicators"/>
+
+            <!-- OBV -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#009688"/>
+                <TextBlock Classes="indicator-name" Text="OBV (On-Balance Volume)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="A running total that adds volume on 'up' days and subtracts it on 'down' days. The idea is that volume precedes price — smart money moves volume before price reacts."/>
+            <TextBlock Classes="tip"
+                       Text="If OBV is rising while price is flat, accumulation is happening (bullish). If OBV is falling while price is flat, distribution is happening (bearish). In EVE, a rising OBV on a flat-priced item can signal that traders are stocking up ahead of an expected demand increase."/>
+
+            <!-- VPT -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#795548"/>
+                <TextBlock Classes="indicator-name" Text="VPT (Volume-Price Trend)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Like OBV but weights each day's volume by the percentage price change rather than just the direction. Larger price moves have a proportionally larger effect."/>
+            <TextBlock Classes="tip"
+                       Text="More nuanced than OBV. A divergence between VPT and price (e.g., price making new highs but VPT failing to do so) suggests the trend may be weakening."/>
+
+            <!-- ISK Velocity -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FFC107"/>
+                <TextBlock Classes="indicator-name" Text="ISK Velocity"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="Total ISK traded per day, calculated as average price multiplied by volume. Analogous to 'dollar volume' in stock markets."/>
+            <TextBlock Classes="tip"
+                       Text="Shows the actual economic activity around an item. A cheap item with high volume or an expensive item with moderate volume can both have similar ISK velocity. Useful for comparing the real market significance of different items. Spikes often correlate with patch-day activity."/>
+
+            <!-- Order Count -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#6495ED"/>
+                <TextBlock Classes="indicator-name" Text="Order Count"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="The number of individual orders filled each day. Compare to volume to understand order size patterns."/>
+            <TextBlock Classes="tip"
+                       Text="High volume with low order count = large bulk orders (possibly industrial buyers). High order count with low volume = many small transactions (possibly retail). A sudden spike in order count without corresponding volume increase may indicate market manipulation (0.01 ISK wars)."/>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <TextBlock Classes="section-header" Text="Volatility Indicators"/>
+
+            <!-- ATR -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#FF9800"/>
+                <TextBlock Classes="indicator-name" Text="ATR (Average True Range)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="The average daily price range (high minus low, accounting for gaps) over 14 days. Measures how much an item's price typically moves in a day."/>
+            <TextBlock Classes="tip"
+                       Text="Not a directional indicator — just volatility. Higher ATR = more price movement = more risk and opportunity. Use ATR to size positions: if ATR is 1,000 ISK, setting a buy order 2,000 ISK below current price gives you a ~2 ATR buffer. Rising ATR often accompanies the start of a new trend."/>
+
+            <!-- BB Width -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#9C27B0"/>
+                <TextBlock Classes="indicator-name" Text="BB Width (Bollinger Band Width)"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="The percentage distance between the upper and lower Bollinger Bands, relative to the middle band. Quantifies the Bollinger Band 'squeeze'."/>
+            <TextBlock Classes="tip"
+                       Text="Low values = tight bands = low volatility = potential breakout incoming. Historically low BB Width readings often precede significant price moves. The direction of the breakout isn't predicted — just that a big move is likely."/>
+
+            <!-- Historical Volatility -->
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,2">
+                <Border Classes="swatch" Background="#E91E63"/>
+                <TextBlock Classes="indicator-name" Text="Historical Volatility"/>
+            </StackPanel>
+            <TextBlock Classes="desc"
+                       Text="The annualized standard deviation of daily logarithmic returns over 20 days. Expressed as a percentage — higher values mean the price is swinging more wildly."/>
+            <TextBlock Classes="tip"
+                       Text="Useful for comparing volatility across items with very different price levels. A 50% historical volatility means the item's price could reasonably move ~50% over a year based on recent behavior. In EVE, speculative items (faction modules, PLEX) tend to have higher historical volatility than commodities (minerals, PI)."/>
+
+            <!-- ═══════════════════════════════════════════════════ -->
+            <TextBlock Classes="section-header" Text="EVE-Specific Notes"/>
+            <TextBlock Classes="desc" Margin="0,4,0,8"
+                       Text="EVE's market differs from real stock markets in ways that affect how indicators behave:"/>
+
+            <TextBlock Classes="desc" FontWeight="SemiBold" Text="No opening/closing bell" Margin="0,4,0,0"/>
+            <TextBlock Classes="desc"
+                       Text="EVE runs 24/7 with brief daily downtime. The 'close' price used by these indicators is actually the daily median trade price ('average' field from ESI), and 'open' is the previous day's median. This makes candlestick patterns less reliable than in stock markets."/>
+
+            <TextBlock Classes="desc" FontWeight="SemiBold" Text="Low-volume items" Margin="0,8,0,0"/>
+            <TextBlock Classes="desc"
+                       Text="Many EVE items trade only a few units per day. Indicators become unreliable with sparse data — a single large order can spike the RSI or MACD. Focus technical analysis on items with consistent daily volume (50+ units/day)."/>
+
+            <TextBlock Classes="desc" FontWeight="SemiBold" Text="Patch-driven markets" Margin="0,8,0,0"/>
+            <TextBlock Classes="desc"
+                       Text="CCP game patches can instantly change item values. No indicator can predict patch notes. After a major patch, wait for indicators to re-calibrate (typically 2-4 weeks for 14-day indicators, longer for 50-day)."/>
+
+            <TextBlock Classes="desc" FontWeight="SemiBold" Text="Regional markets" Margin="0,8,0,0"/>
+            <TextBlock Classes="desc"
+                       Text="All indicators are calculated from a single region's data. Price patterns in Jita may not apply to Amarr. Items with low regional volume may show better signals when analyzed in The Forge (Jita's region) where liquidity is deepest."/>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
