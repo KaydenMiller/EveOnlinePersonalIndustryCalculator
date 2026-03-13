@@ -33,7 +33,7 @@ public class AuthenticationService
 
     public async Task Logout(CharacterId esiCharacterId)
     {
-        _tokenProvider.ClearCache();
+        _tokenProvider.ResetActiveCharacter();
         await _characterRepository.DeleteCharacter(esiCharacterId);
     }
 

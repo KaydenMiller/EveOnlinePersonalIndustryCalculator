@@ -54,47 +54,60 @@ public class BlueprintRepository : IBlueprintRepository
     {
         var connection = _db.Database.GetDbConnection();
 
-        // Query all published blueprints with their manufacturing product and category path
+        // Load all market groups for full hierarchy traversal
+        var marketGroups = await connection.QueryAsync<MarketGroupRow>(
+            "SELECT marketGroupID, parentGroupID, marketGroupName FROM invMarketGroups");
+        var mgLookup = marketGroups.ToDictionary(g => g.MarketGroupID);
+        var pathCache = new Dictionary<int, string[]>();
+
+        // Query blueprints with product info.
+        // Use the BLUEPRINT's own market group for category hierarchy (under "Blueprints & Reactions"),
+        // falling back to the PRODUCT's market group for blueprints without one (~2200 items).
         var rows = await connection.QueryAsync<BlueprintSummaryRow>(
             @"SELECT
                 ib.typeID AS BlueprintTypeId,
                 bpType.typeName AS BlueprintName,
+                bpType.marketGroupID AS BlueprintMarketGroupId,
                 iap.productTypeID AS ProductTypeId,
                 prodType.typeName AS ProductName,
+                prodType.marketGroupID AS ProductMarketGroupId,
                 cat.categoryName AS CategoryName,
-                grp.groupName AS GroupName,
-                mg.marketGroupName AS MarketGroupName,
-                pmg.marketGroupName AS ParentMarketGroupName,
-                pmg2.marketGroupName AS GrandparentMarketGroupName
+                grp.groupName AS GroupName
               FROM industryBlueprints ib
               INNER JOIN invTypes bpType ON bpType.typeID = ib.typeID
               LEFT JOIN industryActivityProducts iap ON iap.typeID = ib.typeID AND iap.activityID = 1
               LEFT JOIN invTypes prodType ON prodType.typeID = iap.productTypeID
               LEFT JOIN invGroups grp ON grp.groupID = prodType.groupID
               LEFT JOIN invCategories cat ON cat.categoryID = grp.categoryID
-              LEFT JOIN invMarketGroups mg ON mg.marketGroupID = prodType.marketGroupID
-              LEFT JOIN invMarketGroups pmg ON pmg.marketGroupID = mg.parentGroupID
-              LEFT JOIN invMarketGroups pmg2 ON pmg2.marketGroupID = pmg.parentGroupID
               WHERE bpType.published = 1");
 
         return rows.Select(r =>
         {
-            // Build category path from market group hierarchy
-            var segments = new List<string>();
-            if (!string.IsNullOrEmpty(r.GrandparentMarketGroupName))
-                segments.Add(r.GrandparentMarketGroupName);
-            if (!string.IsNullOrEmpty(r.ParentMarketGroupName))
-                segments.Add(r.ParentMarketGroupName);
-            if (!string.IsNullOrEmpty(r.MarketGroupName))
-                segments.Add(r.MarketGroupName);
-
-            // Fallback to category/group if no market group
-            if (segments.Count == 0)
+            // Build full category path by walking the market group hierarchy.
+            // Prefer the blueprint's own market group (under "Blueprints & Reactions" tree),
+            // which strips the root to give: Ships > Battlecruisers > ...
+            // For ~2200 blueprints without a market group, fall back to the product's
+            // market group (under the product tree: Ships > Battlecruisers > ...),
+            // keeping the root since it IS the category name.
+            string[] segments;
+            if (r.BlueprintMarketGroupId.HasValue)
             {
+                segments = GetMarketGroupPath(r.BlueprintMarketGroupId.Value, mgLookup, pathCache, stripRoot: true);
+            }
+            else if (r.ProductMarketGroupId.HasValue)
+            {
+                // Product market group root IS the category (e.g. "Ships"), so don't strip it
+                segments = GetMarketGroupPath(r.ProductMarketGroupId.Value, mgLookup, pathCache, stripRoot: false);
+            }
+            else
+            {
+                // Last resort fallback to category/group
+                var fallback = new List<string>();
                 if (!string.IsNullOrEmpty(r.CategoryName))
-                    segments.Add(r.CategoryName);
+                    fallback.Add(r.CategoryName);
                 if (!string.IsNullOrEmpty(r.GroupName))
-                    segments.Add(r.GroupName);
+                    fallback.Add(r.GroupName);
+                segments = fallback.ToArray();
             }
 
             var categoryPath = string.Join(" | ", segments);
@@ -105,11 +118,47 @@ public class BlueprintRepository : IBlueprintRepository
                 ProductTypeId: r.ProductTypeId,
                 ProductName: r.ProductName,
                 CategoryPath: categoryPath,
-                CategorySegments: segments.ToArray(),
+                CategorySegments: segments,
                 HasManufacturing: r.ProductTypeId is not null,
-                HasInvention: false, // populated below if needed
+                HasInvention: false,
                 HasReaction: false);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Walks the market group parent chain to build the full path.
+    /// When <paramref name="stripRoot"/> is true, removes the top-level root
+    /// (e.g. "Blueprints &amp; Reactions") since it's not useful for blueprint tree display.
+    /// When false, keeps the full path (used for product market groups where the root IS meaningful).
+    /// </summary>
+    private static string[] GetMarketGroupPath(
+        int marketGroupId,
+        Dictionary<int, MarketGroupRow> lookup,
+        Dictionary<int, string[]> cache,
+        bool stripRoot)
+    {
+        // Cache key includes strip mode to avoid conflicts
+        var cacheKey = stripRoot ? marketGroupId : -marketGroupId;
+        if (cache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        var parts = new List<string>();
+        var currentId = (int?)marketGroupId;
+        while (currentId.HasValue && lookup.TryGetValue(currentId.Value, out var mg))
+        {
+            parts.Add(mg.MarketGroupName ?? "Unknown");
+            currentId = mg.ParentGroupID;
+        }
+
+        parts.Reverse();
+
+        // Strip the top-level root node (e.g. "Blueprints & Reactions") if requested and path is deep enough
+        if (stripRoot && parts.Count > 1)
+            parts.RemoveAt(0);
+
+        var segments = parts.ToArray();
+        cache[cacheKey] = segments;
+        return segments;
     }
 
     public async Task<string?> GetTypeNameAsync(int typeId)
@@ -147,7 +196,7 @@ public class BlueprintRepository : IBlueprintRepository
 
         // Load activities
         var activities = await connection.QueryAsync<dynamic>(
-            "SELECT typeID, activityID, time FROM industryActivities WHERE typeID = @TypeId",
+            "SELECT typeID, activityID, time FROM industryActivity WHERE typeID = @TypeId",
             new { TypeId = blueprintTypeId });
 
         foreach (var act in activities)
@@ -222,10 +271,16 @@ public class BlueprintRepository : IBlueprintRepository
         public string? BlueprintName { get; set; }
         public int? ProductTypeId { get; set; }
         public string? ProductName { get; set; }
+        public int? BlueprintMarketGroupId { get; set; }
+        public int? ProductMarketGroupId { get; set; }
         public string? CategoryName { get; set; }
         public string? GroupName { get; set; }
+    }
+
+    private class MarketGroupRow
+    {
+        public int MarketGroupID { get; set; }
+        public int? ParentGroupID { get; set; }
         public string? MarketGroupName { get; set; }
-        public string? ParentMarketGroupName { get; set; }
-        public string? GrandparentMarketGroupName { get; set; }
     }
 }

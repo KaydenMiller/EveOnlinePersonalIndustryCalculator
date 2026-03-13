@@ -2,6 +2,9 @@
 
 A cross-platform desktop application for EVE Online industry and market analysis, built with .NET 9, Avalonia UI, and CommunityToolkit.Mvvm.
 
+## General Project standards and Agent information
+Please read all files in the `.agent` directory at the root of the repository.
+
 ## Tech Stack
 
 - **.NET 9** (preview SDK 10.0.100-rc.1)
@@ -21,6 +24,43 @@ Every new feature should include unit tests to cover the core functionailty of t
 but should cover the behavior of the feature more than they should worry about test "coverage".
 
 We use TUnit for our tests.
+
+## Logging, Metrics, and Observability
+The application is a desktop application so all logs, metrics and traces that are gathered need to be output to a file.
+These files should be capped at 5MB in size and should be rolling over the period of a week. 
+Logs, Metrics and traces should be split into different files so that they are easier to filter. The formats should be 
+compatable with Open-Telemetry so that they can be added into a log or trace viewer like grafana. Logs themselves should be
+in json format so that they can be queried.
+
+The logging provider uses Microsoft's ILogger implementation but is powered by the Serilog provider. 
+All telemetry such as metrics and traces should be done using the OpenTelemetry tools where possible.
+
+### Requirements
+All processing methods should be wrapped in a span
+All methods that perform actions that can fail should be logged.
+All methods that require user input should be logged.
+All database calls should be logged, but the queries themselves should be debug logs.
+All database calls should be wrapped in a span.
+All calls to an external service should be wrapped in a span and logged.
+All failures should be marked on the associated span.
+
+## ESI Endpoints
+All ESI Endpoints must follow the CCP guildlines for ESI. These guidelines are located here.
+- https://developers.eveonline.com/docs/services/esi/overview/ 
+- https://developers.eveonline.com/docs/services/esi/rate-limiting/ (Highly Improtant)
+- https://developers.eveonline.com/docs/services/esi/pagination/cursor-based/ (Highly Important)
+- https://developers.eveonline.com/docs/services/esi/best-practices/ (Highly Imporant)
+- https://developers.eveonline.com/docs/services/esi/endpoints/
+
+### Other Useful Information related to 3rd party developers
+- https://developers.eveonline.com/docs/services/iec/
+- https://developers.eveonline.com/docs/services/image-server/
+- https://developers.eveonline.com/docs/guides/fitting/
+- https://developers.eveonline.com/docs/guides/id-ranges/
+- https://developers.eveonline.com/docs/guides/pi/
+- https://developers.eveonline.com/docs/guides/system-security/
+- https://developers.eveonline.com/docs/guides/useful-formulae/
+- https://developers.eveonline.com/docs/community/
 
 ## Solution Structure
 

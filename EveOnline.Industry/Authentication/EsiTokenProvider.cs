@@ -41,6 +41,17 @@ public class EsiTokenProvider : ITokenProvider
         ClearCache();
     }
 
+    /// <summary>
+    /// Resets the active character to null and clears the token cache.
+    /// After calling this, token lookups use the first character found (backwards compat).
+    /// </summary>
+    public void ResetActiveCharacter()
+    {
+        ActiveCharacterId = null;
+        _cachedToken = null;
+        _tokenExpiry = Instant.MinValue;
+    }
+
     public void ClearCache()
     {
         _cachedToken = null;

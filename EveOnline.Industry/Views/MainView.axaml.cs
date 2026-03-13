@@ -1,5 +1,6 @@
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using EveOnline.Industry.ViewModels;
 
 namespace EveOnline.Industry.Views;
@@ -17,6 +18,16 @@ public partial class MainView : UserControl
                 vm.ConfirmAction = ShowConfirmationDialog;
             }
         };
+    }
+
+    private void NavItem_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is Border { DataContext: NavigationItem item } &&
+            DataContext is MainViewModel vm)
+        {
+            vm.SelectNavItemCommand.Execute(item);
+            e.Handled = true;
+        }
     }
 
     private async Task<bool> ShowConfirmationDialog(string title, string message)

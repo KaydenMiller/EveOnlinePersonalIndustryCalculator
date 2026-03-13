@@ -31,16 +31,22 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
     private Dictionary<int, MakeOrBuy> _makeOrBuyDecisions = new();
     private CancellationTokenSource? _searchCts;
 
-    // --- Search ---
+    // --- Product Browser (TreeView) ---
 
     [ObservableProperty]
     private string? _searchText;
 
     [ObservableProperty]
-    private IReadOnlyList<string> _searchSuggestions = [];
+    private bool _isProductBrowserOpen;
 
     [ObservableProperty]
-    private string? _selectedSearchItem;
+    private IReadOnlyList<BlueprintCategoryNode> _categoryNodes = [];
+
+    [ObservableProperty]
+    private BlueprintCategoryNode? _selectedNode;
+
+    [ObservableProperty]
+    private string? _selectedProductName;
 
     // --- Parameters ---
 
@@ -88,7 +94,7 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
     private IReadOnlyList<ShoppingListItem> _shoppingList = [];
 
     [ObservableProperty]
-    private ProductionChainNode? _selectedNode;
+    private ProductionChainNode? _selectedChainNode;
 
     // --- Summary ---
 
@@ -153,13 +159,29 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
 
     partial void OnSearchTextChanged(string? value)
     {
-        _ = DebouncedSearchAsync(value);
+        _ = DebouncedSearchAsync();
+    }
+
+    partial void OnSelectedNodeChanged(BlueprintCategoryNode? value)
+    {
+        if (value?.Blueprint is not null)
+        {
+            SelectedProductName = value.Blueprint.ProductName ?? value.Blueprint.BlueprintName;
+            IsProductBrowserOpen = false;
+            _ = Calculate();
+        }
     }
 
     partial void OnSelectedStructureChanged(KnownStructure? value)
     {
         if (value is not null)
             _ = LoadPricesAsync();
+    }
+
+    [RelayCommand]
+    private void ToggleProductBrowser()
+    {
+        IsProductBrowserOpen = !IsProductBrowserOpen;
     }
 
     private async Task LoadProductsAsync()
@@ -173,7 +195,13 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
 
             _allProducts = await Task.Run(() => _blueprintRepo.GetAllBlueprintSummariesAsync());
 
-            StatusText = $"{_allProducts.Count} buildable products loaded";
+            // Filter to only blueprints with manufacturing products
+            _allProducts = _allProducts
+                .Where(b => b.HasManufacturing && b.ProductName is not null)
+                .ToList();
+
+            await RebuildTreeAsync();
+            StatusText = $"{_allProducts.Count:#,##0} buildable products loaded";
         }
         catch (Exception ex)
         {
@@ -185,7 +213,7 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
         }
     }
 
-    private async Task DebouncedSearchAsync(string? text)
+    private async Task DebouncedSearchAsync()
     {
         _searchCts?.Cancel();
         _searchCts = new CancellationTokenSource();
@@ -193,32 +221,62 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
 
         try
         {
-            await Task.Delay(500, token);
-            if (token.IsCancellationRequested) return;
+            await Task.Delay(1000, token);
+            await RebuildTreeAsync(token);
+        }
+        catch (TaskCanceledException) { }
+    }
 
-            if (string.IsNullOrWhiteSpace(text) || text.Length < 2)
-            {
-                SearchSuggestions = [];
-                return;
-            }
+    private async Task RebuildTreeAsync(CancellationToken token = default)
+    {
+        if (_allProducts.Count == 0)
+        {
+            CategoryNodes = [];
+            return;
+        }
 
-            var matches = await Task.Run(() =>
+        try
+        {
+            var searchText = SearchText;
+            var blueprints = _allProducts;
+
+            var (tree, searchStatusText) = await Task.Run(() =>
             {
-                return _allProducts
-                    .Where(p => !string.IsNullOrEmpty(p.ProductName) &&
-                                SearchHelpers.FuzzyMatch(p.ProductName, text))
-                    .Take(20)
-                    .Select(p => p.ProductName!)
-                    .ToList();
+                if (string.IsNullOrWhiteSpace(searchText))
+                    return (BlueprintCategoryNode.BuildTree(blueprints), (string?)null);
+
+                var tokens = searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var (resultTree, totalMatches) = BlueprintCategoryNode.BuildFilteredTree(
+                    blueprints, tokens, SearchHelpers.FuzzyMatch, maxResults: 200);
+
+                string? status = totalMatches > 200
+                    ? $"Showing 200 of {totalMatches:#,##0} matches — narrow your search"
+                    : $"{totalMatches:#,##0} matches";
+
+                return (resultTree, status);
             }, token);
 
-            if (!token.IsCancellationRequested)
-                SearchSuggestions = matches;
+            if (token.IsCancellationRequested) return;
+
+            CategoryNodes = tree;
+
+            if (searchStatusText is not null)
+                StatusText = searchStatusText;
         }
-        catch (OperationCanceledException)
-        {
-            // Expected during debounce
-        }
+        catch (TaskCanceledException) { }
+    }
+
+    [RelayCommand]
+    private void ExecuteSearch()
+    {
+        _searchCts?.Cancel();
+        _ = RebuildTreeAsync();
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchText = null;
     }
 
     [RelayCommand]
@@ -226,15 +284,17 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
     {
         if (_chainService is null) return;
 
-        var productName = SelectedSearchItem ?? SearchText;
-        if (string.IsNullOrWhiteSpace(productName)) return;
-
-        // Find the product type ID
-        var product = _allProducts.FirstOrDefault(p =>
-            string.Equals(p.ProductName, productName, StringComparison.OrdinalIgnoreCase));
-        if (product is null || product.ProductTypeId is null)
+        // Find selected product from tree node or by name
+        BlueprintSummary? product = SelectedNode?.Blueprint;
+        if (product is null && !string.IsNullOrWhiteSpace(SelectedProductName))
         {
-            StatusText = $"Product '{productName}' not found";
+            product = _allProducts.FirstOrDefault(p =>
+                string.Equals(p.ProductName, SelectedProductName, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (product?.ProductTypeId is null)
+        {
+            StatusText = "Select a product from the browser first";
             return;
         }
 

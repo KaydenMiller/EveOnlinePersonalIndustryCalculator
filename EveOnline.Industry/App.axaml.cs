@@ -226,6 +226,14 @@ public partial class App : Application
             "UPDATE market_items SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
             "UPDATE order_infos SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
             "UPDATE order_infos SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
+            // Auth token Instant columns
+            "UPDATE [user] SET token_expired_at = REPLACE(REPLACE(token_expired_at, 'T', ' '), 'Z', '') WHERE token_expired_at LIKE '%T%'",
+            "UPDATE [user] SET token_issued_at = REPLACE(REPLACE(token_issued_at, 'T', ' '), 'Z', '') WHERE token_issued_at LIKE '%T%'",
+            "UPDATE [user] SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
+            "UPDATE [user] SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
+            // Characters Instant columns
+            "UPDATE characters SET created_at = REPLACE(REPLACE(created_at, 'T', ' '), 'Z', '') WHERE created_at LIKE '%T%'",
+            "UPDATE characters SET updated_at = REPLACE(REPLACE(updated_at, 'T', ' '), 'Z', '') WHERE updated_at LIKE '%T%'",
         ];
 
         foreach (var sql in fixups)

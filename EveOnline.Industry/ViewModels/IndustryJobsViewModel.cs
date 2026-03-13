@@ -19,7 +19,7 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
 {
     private readonly IIndustryJobRepository _jobRepository;
     private readonly IndustrySyncService _industrySyncService;
-    private readonly List<CharacterId> _characterIds;
+    private readonly List<(CharacterId Id, string Name)> _characters;
     private DispatcherTimer? _refreshTimer;
     private List<IndustryJob> _allJobs = [];
 
@@ -76,17 +76,21 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
     {
         _jobRepository = null!;
         _industrySyncService = null!;
-        _characterIds = [];
+        _characters = [];
     }
 
     public IndustryJobsViewModel(
         IIndustryJobRepository jobRepository,
         IndustrySyncService industrySyncService,
-        IEnumerable<CharacterId> characterIds)
+        IEnumerable<(CharacterId Id, string Name)> characters)
     {
         _jobRepository = jobRepository;
         _industrySyncService = industrySyncService;
-        _characterIds = characterIds.ToList();
+        _characters = characters.ToList();
+
+        // Pre-populate character filter from authenticated characters
+        foreach (var (_, name) in _characters.OrderBy(c => c.Name))
+            CharacterFilterOptions.Add(name);
 
         _ = LoadJobsAsync();
         StartRefreshTimer();
@@ -118,29 +122,26 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
 
             _allJobs = await Task.Run(() => _jobRepository.GetAllJobsAsync());
 
-            // Build character filter options
-            var characterNames = _allJobs
-                .Select(j => j.InstallerName)
-                .Where(n => !string.IsNullOrEmpty(n))
-                .Distinct()
-                .OrderBy(n => n)
-                .ToList();
+            // Build character filter options — merge authenticated characters with job data
+            var previousSelection = SelectedCharacterFilter;
+
+            var knownNames = new HashSet<string>(
+                _characters.Select(c => c.Name),
+                StringComparer.OrdinalIgnoreCase);
+
+            // Add any installer names from jobs that aren't already known
+            foreach (var name in _allJobs.Select(j => j.InstallerName).Where(n => !string.IsNullOrEmpty(n)))
+                knownNames.Add(name);
 
             CharacterFilterOptions.Clear();
             CharacterFilterOptions.Add("All Characters");
-            foreach (var name in characterNames)
+            foreach (var name in knownNames.OrderBy(n => n))
                 CharacterFilterOptions.Add(name);
 
-            // If we have character IDs but no installer names, use IDs
-            if (characterNames.Count == 0 && _allJobs.Count > 0)
-            {
-                var installerIds = _allJobs
-                    .Select(j => j.InstallerId)
-                    .Distinct()
-                    .OrderBy(id => (long)id);
-                foreach (var id in installerIds)
-                    CharacterFilterOptions.Add($"Character {(long)id}");
-            }
+            // Restore previous selection if it still exists
+            SelectedCharacterFilter = CharacterFilterOptions.Contains(previousSelection)
+                ? previousSelection
+                : "All Characters";
 
             ApplyFilters();
             UpdateSlotUtilization();
@@ -163,7 +164,7 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
         var filtered = _allJobs.AsEnumerable();
 
         // Character filter
-        if (SelectedCharacterFilter != "All Characters")
+        if (!string.IsNullOrEmpty(SelectedCharacterFilter) && SelectedCharacterFilter != "All Characters")
         {
             if (SelectedCharacterFilter.StartsWith("Character ") &&
                 long.TryParse(SelectedCharacterFilter.Replace("Character ", ""), out var id))
@@ -177,7 +178,7 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
         }
 
         // Activity filter
-        if (SelectedActivityFilter != "All Activities")
+        if (!string.IsNullOrEmpty(SelectedActivityFilter) && SelectedActivityFilter != "All Activities")
         {
             var activityType = SelectedActivityFilter switch
             {
@@ -195,7 +196,7 @@ public partial class IndustryJobsViewModel : ViewModelBase, IStatusProvider
         }
 
         // Status filter
-        if (SelectedStatusFilter != "All")
+        if (!string.IsNullOrEmpty(SelectedStatusFilter) && SelectedStatusFilter != "All")
         {
             var status = SelectedStatusFilter switch
             {

@@ -6,12 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.Services;
 using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
+using Serilog;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -21,8 +23,10 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
     private readonly BlueprintBuildService _buildService;
     private readonly StructureSettingsService _structureSettings;
     private readonly StructureMarketRepository? _marketRepo;
+    private readonly IIndustryJobRepository? _industryJobRepo;
 
     private List<BlueprintSummary> _allBlueprints = [];
+    private Dictionary<int, BlueprintOwnership> _ownershipLookup = new();
     private Dictionary<int, double> _priceCache = new();
     private CancellationTokenSource? _searchCts;
 
@@ -30,6 +34,9 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
 
     [ObservableProperty]
     private string? _searchText;
+
+    [ObservableProperty]
+    private bool _showOwnedOnly;
 
     [ObservableProperty]
     private bool _isLoading;
@@ -65,6 +72,9 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
 
     [ObservableProperty]
     private string? _selectedBlueprintCategory;
+
+    [ObservableProperty]
+    private string? _ownershipInfoText;
 
     // --- Build parameters ---
 
@@ -145,12 +155,14 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         IBlueprintRepository blueprintRepo,
         BlueprintBuildService buildService,
         StructureSettingsService structureSettings,
-        StructureMarketRepository? marketRepo = null)
+        StructureMarketRepository? marketRepo = null,
+        IIndustryJobRepository? industryJobRepo = null)
     {
         _blueprintRepo = blueprintRepo;
         _buildService = buildService;
         _structureSettings = structureSettings;
         _marketRepo = marketRepo;
+        _industryJobRepo = industryJobRepo;
 
         // Auto-select default structure for price lookups
         if (structureSettings.DefaultStructure is not null)
@@ -166,6 +178,11 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         _ = DebouncedSearchAsync();
     }
 
+    partial void OnShowOwnedOnlyChanged(bool value)
+    {
+        _ = RebuildTreeAsync();
+    }
+
     partial void OnSelectedNodeChanged(BlueprintCategoryNode? value)
     {
         if (value?.Blueprint is not null)
@@ -176,6 +193,19 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
                 ? $"https://images.evetech.net/types/{value.Blueprint.ProductTypeId}/icon?size=64"
                 : null;
             SelectedBlueprintCategory = value.Blueprint.CategoryPath;
+
+            // Show ownership info and auto-fill ME/TE from owned blueprint
+            if (value.Ownership.IsOwned)
+            {
+                OwnershipInfoText = value.Ownership.Summary;
+                MeLevel = value.Ownership.BestMe;
+                TeLevel = value.Ownership.BestTe;
+            }
+            else
+            {
+                OwnershipInfoText = "Not owned";
+            }
+
             _ = CalculateBuildAsync();
         }
         else if (value is null)
@@ -202,6 +232,42 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
     partial void OnStatusTextChanged(string? value)
     {
         StatusBarTextChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Refreshes ownership data from the database and rebuilds the tree.
+    /// Called when navigating to this view, so ownership reflects latest ESI sync.
+    /// </summary>
+    public async Task RefreshOwnershipAsync()
+    {
+        if (_industryJobRepo is null) return;
+
+        try
+        {
+            var ownedBlueprints = await Task.Run(() => _industryJobRepo.GetBlueprintsAsync());
+            var newLookup = ownedBlueprints
+                .GroupBy(b => b.TypeId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new BlueprintOwnership(g.ToList()));
+
+            // Only rebuild if ownership data actually changed
+            if (newLookup.Count != _ownershipLookup.Count ||
+                !newLookup.Keys.All(k => _ownershipLookup.ContainsKey(k)))
+            {
+                _ownershipLookup = newLookup;
+                await RebuildTreeAsync();
+
+                var ownedCount = _ownershipLookup.Count;
+                StatusText = ownedCount > 0
+                    ? $"{_allBlueprints.Count:#,##0} blueprints ({ownedCount:#,##0} owned)"
+                    : $"{_allBlueprints.Count:#,##0} blueprints";
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to refresh blueprint ownership");
+        }
     }
 
     // --- Commands ---
@@ -246,15 +312,32 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
             IsLoading = true;
             StatusText = "Loading blueprints...";
 
-            _allBlueprints = await Task.Run(() => _blueprintRepo.GetAllBlueprintSummariesAsync());
+            // Load SDE blueprints and owned blueprints in parallel
+            var sdeTask = Task.Run(() => _blueprintRepo.GetAllBlueprintSummariesAsync());
+            var ownedTask = _industryJobRepo is not null
+                ? Task.Run(() => _industryJobRepo.GetBlueprintsAsync())
+                : Task.FromResult(new List<CharacterBlueprint>());
 
-            // Filter to only blueprints with manufacturing products
-            _allBlueprints = _allBlueprints
+            await Task.WhenAll(sdeTask, ownedTask);
+
+            _allBlueprints = sdeTask.Result
                 .Where(b => b.HasManufacturing && b.ProductName is not null)
                 .ToList();
 
+            // Build ownership lookup by blueprint TypeId
+            var ownedBlueprints = ownedTask.Result;
+            _ownershipLookup = ownedBlueprints
+                .GroupBy(b => b.TypeId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new BlueprintOwnership(g.ToList()));
+
             await RebuildTreeAsync();
-            StatusText = $"{_allBlueprints.Count:#,##0} blueprints loaded";
+
+            var ownedCount = _ownershipLookup.Count;
+            StatusText = ownedCount > 0
+                ? $"{_allBlueprints.Count:#,##0} blueprints ({ownedCount:#,##0} owned)"
+                : $"{_allBlueprints.Count:#,##0} blueprints";
 
             // Load prices if a structure is selected
             if (SelectedStructure is not null)
@@ -262,6 +345,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         }
         catch (Exception ex)
         {
+            Log.Error(ex, "Failed to load blueprints");
             ErrorMessage = $"Failed to load blueprints: {ex.Message}";
         }
         finally
@@ -296,16 +380,23 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         try
         {
             var searchText = SearchText;
-            var blueprints = _allBlueprints;
+            var showOwnedOnly = ShowOwnedOnly;
+            var ownership = _ownershipLookup;
+
+            // Filter to owned-only if toggle is on
+            var blueprints = showOwnedOnly
+                ? _allBlueprints.Where(b => ownership.ContainsKey(b.BlueprintTypeId)).ToList()
+                : _allBlueprints;
 
             var (tree, searchStatusText) = await Task.Run(() =>
             {
                 if (string.IsNullOrWhiteSpace(searchText))
-                    return (BlueprintCategoryNode.BuildTree(blueprints), (string?)null);
+                    return (BlueprintCategoryNode.BuildTree(blueprints, ownership), (string?)null);
 
                 var tokens = searchText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 var (resultTree, totalMatches) = BlueprintCategoryNode.BuildFilteredTree(
-                    blueprints, tokens, SearchHelpers.FuzzyMatch, maxResults: 200);
+                    blueprints, tokens, SearchHelpers.FuzzyMatch, maxResults: 200,
+                    ownershipLookup: ownership);
 
                 string? status = totalMatches > 200
                     ? $"Showing 200 of {totalMatches:#,##0} matches — narrow your search"
@@ -398,6 +489,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         }
         catch (Exception ex)
         {
+            Log.Error(ex, "Blueprint calculation failed");
             ErrorMessage = $"Calculation failed: {ex.Message}";
         }
         finally
@@ -446,6 +538,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         SelectedBlueprintName = null;
         SelectedBlueprintIconUrl = null;
         SelectedBlueprintCategory = null;
+        OwnershipInfoText = null;
         BuildResult = null;
         BomLines = [];
         _makeOrBuyDecisions.Clear();

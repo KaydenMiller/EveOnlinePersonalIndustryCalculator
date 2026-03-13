@@ -145,36 +145,54 @@
                                 IsVisible="{Binding IsAuthenticated}"/>
                     </StackPanel>
 
-                    <!-- Navigation Section -->
-                    <TextBlock Grid.Row="1"
-                               Text="NAVIGATION"
-                               FontSize="11"
-                               FontWeight="Bold"
-                               Opacity="0.5"
-                               Margin="4,0,0,4"
-                               LetterSpacing="1"/>
-
-                    <ListBox Grid.Row="2"
-                             ItemsSource="{Binding NavigationItems}"
-                             SelectedItem="{Binding SelectedNavigationItem}"
-                             Background="Transparent"
-                             BorderThickness="0"
-                             Padding="0"
-                             Margin="0,4,0,0">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:NavigationItem">
-                                <TextBlock Text="{Binding Label}"
-                                           Padding="8,6"/>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                        <ListBox.Styles>
-                            <Style Selector="ListBoxItem">
-                                <Setter Property="Padding" Value="0"/>
-                                <Setter Property="CornerRadius" Value="4"/>
-                                <Setter Property="Margin" Value="0,1"/>
-                            </Style>
-                        </ListBox.Styles>
-                    </ListBox>
+                    <!-- Navigation Groups -->
+                    <ScrollViewer Grid.Row="1"
+                                  Grid.RowSpan="2"
+                                  VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding NavigationGroups}">
+                            <ItemsControl.Styles>
+                                <Style Selector="Border.navItem">
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Cursor" Value="Hand"/>
+                                    <Setter Property="CornerRadius" Value="4"/>
+                                    <Setter Property="Padding" Value="8,6"/>
+                                    <Setter Property="Margin" Value="0,1"/>
+                                </Style>
+                                <Style Selector="Border.navItem:pointerover">
+                                    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
+                                </Style>
+                                <Style Selector="Border.navItem.selected">
+                                    <Setter Property="Background" Value="{DynamicResource SystemAccentColor}"/>
+                                </Style>
+                                <Style Selector="Border.navItem.selected > TextBlock">
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NavigationGroup">
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBlock Text="{Binding Header}"
+                                                   FontSize="11"
+                                                   FontWeight="Bold"
+                                                   Opacity="0.5"
+                                                   Margin="4,0,0,4"
+                                                   LetterSpacing="1"/>
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:NavigationItem">
+                                                    <Border Classes="navItem"
+                                                            Classes.selected="{Binding IsSelected}"
+                                                            PointerPressed="NavItem_PointerPressed">
+                                                        <TextBlock Text="{Binding Label}"/>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
                     <!-- Watchlist Section (Phase 3C) -->
                     <StackPanel Grid.Row="3" Spacing="4" Margin="0,12,0,12"

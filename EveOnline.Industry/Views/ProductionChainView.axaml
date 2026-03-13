@@ -23,7 +23,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,Auto,*">
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
 
         <!-- Row 0: Header -->
         <StackPanel Grid.Row="0" Spacing="8" Margin="0,0,0,8">
@@ -31,16 +31,23 @@
                        FontSize="24"
                        FontWeight="SemiBold"/>
 
-            <!-- Search and parameters -->
+            <!-- Product selection + parameters -->
             <WrapPanel Orientation="Horizontal">
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
                     <TextBlock Text="Product:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
-                    <AutoCompleteBox ItemsSource="{Binding SearchSuggestions}"
-                                     Text="{Binding SearchText, Mode=TwoWay}"
-                                     SelectedItem="{Binding SelectedSearchItem, Mode=TwoWay}"
-                                     Watermark="Search product..."
-                                     MinWidth="220"
-                                     FilterMode="None"/>
+                    <Button Command="{Binding ToggleProductBrowserCommand}"
+                            MinWidth="220"
+                            HorizontalContentAlignment="Left"
+                            Padding="8,6"
+                            VerticalAlignment="Center">
+                        <Panel>
+                            <TextBlock Text="{Binding SelectedProductName}"
+                                       IsVisible="{Binding SelectedProductName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <TextBlock Text="Select product..."
+                                       Opacity="0.5"
+                                       IsVisible="{Binding SelectedProductName, Converter={x:Static StringConverters.IsNullOrEmpty}}"/>
+                        </Panel>
+                    </Button>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
                     <TextBlock Text="Qty:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
@@ -55,14 +62,16 @@
                     <NumericUpDown Value="{Binding MeLevel}"
                                    Minimum="0"
                                    Maximum="10"
-                                   Width="70"/>
+                                   Width="120"
+                                   FormatString="0"/>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
                     <TextBlock Text="TE:" VerticalAlignment="Center" Opacity="0.6" FontSize="12"/>
                     <NumericUpDown Value="{Binding TeLevel}"
                                    Minimum="0"
                                    Maximum="20"
-                                   Width="70"/>
+                                   Width="120"
+                                   FormatString="0"/>
                 </StackPanel>
                 <Button Content="Calculate"
                         Command="{Binding CalculateCommand}"
@@ -124,8 +133,49 @@
             </WrapPanel>
         </StackPanel>
 
-        <!-- Row 1: Summary cards -->
+        <!-- Row 1: Collapsible product browser -->
         <Border Grid.Row="1"
+                IsVisible="{Binding IsProductBrowserOpen}"
+                BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                BorderThickness="1"
+                CornerRadius="4"
+                Margin="0,0,0,8"
+                MaxHeight="350">
+            <Grid RowDefinitions="Auto,*">
+                <!-- Search box -->
+                <TextBox Grid.Row="0"
+                         Text="{Binding SearchText, Mode=TwoWay}"
+                         Watermark="Search products..."
+                         Margin="4"
+                         KeyDown="OnSearchKeyDown"/>
+
+                <!-- TreeView -->
+                <TreeView Grid.Row="1"
+                          x:CompileBindings="False"
+                          ItemsSource="{Binding CategoryNodes}"
+                          SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
+                          Margin="0,0,0,4">
+                    <TreeView.Styles>
+                        <Style Selector="TreeViewItem" x:DataType="vm:BlueprintCategoryNode">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneTime}"/>
+                        </Style>
+                    </TreeView.Styles>
+                    <TreeView.ItemTemplate>
+                        <TreeDataTemplate x:DataType="vm:BlueprintCategoryNode" ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Image Width="20" Height="20"
+                                       asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                       IsVisible="{Binding IconUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                <TextBlock Text="{Binding Name}"/>
+                            </StackPanel>
+                        </TreeDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+            </Grid>
+        </Border>
+
+        <!-- Row 2: Summary cards -->
+        <Border Grid.Row="2"
                 Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
                 CornerRadius="4"
                 Padding="12,8"
@@ -155,14 +205,15 @@
             </WrapPanel>
         </Border>
 
-        <!-- Row 2: Main content area (chain + shopping list) -->
-        <Grid Grid.Row="2" ColumnDefinitions="3*,2*">
+        <!-- Row 3: Main content area (chain + shopping list) -->
+        <Grid Grid.Row="3" ColumnDefinitions="3*,2*"
+              IsVisible="{Binding ChainResult, Converter={x:Static ObjectConverters.IsNotNull}}">
 
             <!-- Left: Chain DataGrid -->
             <DataGrid Grid.Column="0"
                       x:CompileBindings="False"
                       ItemsSource="{Binding ChainNodes}"
-                      SelectedItem="{Binding SelectedNode}"
+                      SelectedItem="{Binding SelectedChainNode}"
                       AutoGenerateColumns="False"
                       IsReadOnly="True"
                       CanUserReorderColumns="True"
@@ -342,7 +393,7 @@
         </Grid>
 
         <!-- Loading overlay -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                 Background="#80000000"
                 IsVisible="{Binding IsCalculating}"
                 CornerRadius="4">
@@ -357,9 +408,9 @@
             </StackPanel>
         </Border>
 
-        <!-- Empty state -->
-        <TextBlock Grid.Row="2"
-                   Text="Search for a product and click Calculate to build a production chain."
+        <!-- Empty state hint -->
+        <TextBlock Grid.Row="3"
+                   Text="Select a product and click Calculate to build a production chain."
                    HorizontalAlignment="Center"
                    VerticalAlignment="Center"
                    Opacity="0.4"

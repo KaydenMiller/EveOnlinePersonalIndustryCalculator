@@ -89,7 +89,7 @@ public class IndustrySyncService
             if (originalActiveChar.HasValue)
                 _tokenProvider.SetActiveCharacter(originalActiveChar.Value);
             else
-                _tokenProvider.ClearCache();
+                _tokenProvider.ResetActiveCharacter();
         }
     }
 

@@ -28,7 +28,8 @@
       "WebFetch(domain:tulip.co)",
       "WebFetch(domain:evecookbook.com)",
       "WebFetch(domain:ravworks.com)",
-      "Bash(find /d/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry/ViewModels -name \"ViewModelBase.cs\" | head -1 | xargs cat)"
+      "Bash(find /d/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry/ViewModels -name \"ViewModelBase.cs\" | head -1 | xargs cat)",
+      "Bash(cd /d \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && grep -n \"IndustryActivity\\\\|industryActivity\" EveOnline.Industry.StaticData.Infrastructure/Entities/EveOnlineDbContext.cs)"
     ]
   }
 }

@@ -56,10 +56,15 @@
                              Width="120"
                              VerticalAlignment="Center"/>
             </StackPanel>
-            <AutoCompleteBox Watermark="Search blueprints..."
-                             Text="{Binding SearchText, Mode=TwoWay}"
-                             FilterMode="None"
-                             MinWidth="400"/>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <AutoCompleteBox Watermark="Search blueprints..."
+                                 Text="{Binding SearchText, Mode=TwoWay}"
+                                 FilterMode="None"
+                                 MinWidth="400"/>
+                <CheckBox Content="Owned only"
+                          IsChecked="{Binding ShowOwnedOnly}"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
         </StackPanel>
 
         <!-- Row 1: Two-panel content -->
@@ -76,6 +81,9 @@
                     <Style Selector="TreeViewItem" x:DataType="vm:BlueprintCategoryNode">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=OneTime}"/>
                     </Style>
+                    <Style Selector="TextBlock.unowned">
+                        <Setter Property="Opacity" Value="0.45"/>
+                    </Style>
                 </TreeView.Styles>
                 <TreeView.ItemTemplate>
                     <TreeDataTemplate x:DataType="vm:BlueprintCategoryNode" ItemsSource="{Binding Children}">
@@ -83,7 +91,8 @@
                             <Image Width="20" Height="20"
                                    asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
                                    IsVisible="{Binding IconUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                            <TextBlock Text="{Binding Name}"/>
+                            <TextBlock Text="{Binding Name}"
+                                       Classes.unowned="{Binding IsUnowned}"/>
                         </StackPanel>
                     </TreeDataTemplate>
                 </TreeView.ItemTemplate>
@@ -118,6 +127,9 @@
                                            FontSize="18" FontWeight="Bold"/>
                                 <TextBlock Text="{Binding SelectedBlueprintCategory}"
                                            FontSize="11" Opacity="0.6"/>
+                                <TextBlock Text="{Binding OwnershipInfoText}"
+                                           FontSize="11" Opacity="0.7"
+                                           IsVisible="{Binding OwnershipInfoText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -133,13 +145,13 @@
                                 <TextBlock Text="ME" FontSize="11" Opacity="0.6"/>
                                 <NumericUpDown Value="{Binding MeLevel}"
                                                Minimum="0" Maximum="10"
-                                               Width="80" FormatString="0"/>
+                                               Width="120" FormatString="0"/>
                             </StackPanel>
                             <StackPanel Spacing="2" Margin="0,0,20,0">
                                 <TextBlock Text="TE" FontSize="11" Opacity="0.6"/>
                                 <NumericUpDown Value="{Binding TeLevel}"
                                                Minimum="0" Maximum="20"
-                                               Width="80" FormatString="0"/>
+                                               Width="120" FormatString="0"/>
                             </StackPanel>
                             <StackPanel Spacing="2" Margin="0,0,20,0">
                                 <TextBlock Text="Runs" FontSize="11" Opacity="0.6"/>

@@ -8,10 +8,12 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
+using Serilog;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -60,6 +62,7 @@ public partial class MainViewModel : ViewModelBase
     private bool _isSyncAvailable = true;
 
     public ObservableCollection<NavigationItem> NavigationItems { get; } = new();
+    public ObservableCollection<NavigationGroup> NavigationGroups { get; } = new();
 
     // Watchlist (Phase 3C)
     public WatchlistService? WatchlistService { get; }
@@ -81,6 +84,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly IndustrySyncService? _industrySyncService;
     private readonly IIndustryJobRepository? _industryJobRepository;
     private readonly ProductionChainBuildService? _productionChainService;
+    private readonly ITokenProvider? _tokenProvider;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
@@ -128,7 +132,8 @@ public partial class MainViewModel : ViewModelBase
         BlueprintBuildService blueprintBuildService,
         IndustrySyncService industrySyncService,
         IIndustryJobRepository industryJobRepository,
-        ProductionChainBuildService productionChainService)
+        ProductionChainBuildService productionChainService,
+        ITokenProvider tokenProvider)
     {
         _esi = esi;
         _authentication = authentication;
@@ -147,6 +152,7 @@ public partial class MainViewModel : ViewModelBase
         _industrySyncService = industrySyncService;
         _industryJobRepository = industryJobRepository;
         _productionChainService = productionChainService;
+        _tokenProvider = tokenProvider;
         WatchlistService = watchlistService;
         InitializeNavigation();
         _ = TryRestoreSessionAndResolve();
@@ -342,8 +348,9 @@ public partial class MainViewModel : ViewModelBase
                 StatusMessage = "Ready";
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Error(ex, "Failed to restore session");
             StatusMessage = "Ready";
         }
     }
@@ -356,12 +363,7 @@ public partial class MainViewModel : ViewModelBase
         IsAuthenticated = true;
 
         // Route ESI token to this character
-        if (_esi is not null)
-        {
-            var tokenProvider = _esi.GetType().GetField("_tokenProvider",
-                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            // Token provider routing is handled via EsiTokenProvider.SetActiveCharacter
-        }
+        _tokenProvider?.SetActiveCharacter(characterId);
 
         // Save preference
         if (_preferencesService is not null)
@@ -373,19 +375,21 @@ public partial class MainViewModel : ViewModelBase
 
     private void InitializeNavigation()
     {
+        // --- Industry ---
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Blueprints",
-            IconGlyph = "\uE8A5",
+            Category = "Industry",
             CacheInstance = true,
             Factory = () => _blueprintRepository is not null && _blueprintBuildService is not null
-                ? new BlueprintLibraryViewModel(_blueprintRepository, _blueprintBuildService, _structureSettings, _marketRepository)
+                ? new BlueprintLibraryViewModel(_blueprintRepository, _blueprintBuildService, _structureSettings, _marketRepository, _industryJobRepository)
                 : new BlueprintLibraryViewModel()
         });
 
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Production Chain",
+            Category = "Industry",
             CacheInstance = true,
             Factory = () => _productionChainService is not null && _blueprintRepository is not null
                 ? new ProductionChainViewModel(_productionChainService, _blueprintRepository, _structureSettings, _marketRepository, _clipboardService, _sdeDb)
@@ -395,17 +399,20 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Industry Jobs",
+            Category = "Industry",
             RequiresAuthentication = true,
             CacheInstance = true,
             Factory = () => _industryJobRepository is not null && _industrySyncService is not null
                 ? new IndustryJobsViewModel(_industryJobRepository, _industrySyncService,
-                    Characters.Select(c => c.CharacterId))
+                    Characters.Select(c => (c.CharacterId, c.Name)))
                 : new IndustryJobsViewModel()
         });
 
+        // --- Market ---
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "My Orders",
+            Category = "Market",
             RequiresAuthentication = true,
             Factory = () => new MyOrdersViewModel(_esi, _authenticatedCharacterId!.Value, _clipboardService)
         });
@@ -413,6 +420,7 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Structure Orders",
+            Category = "Market",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
                 ? new StructureOrdersViewModel(_structureSettings, _preferencesService, _marketRepository, _syncService: _marketSyncService, _esi, _clipboardService, WatchlistService)
@@ -422,6 +430,7 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Market Compare",
+            Category = "Market",
             RequiresAuthentication = true,
             CacheInstance = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
@@ -432,6 +441,7 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Trade Advisor",
+            Category = "Market",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
                 ? new TradeAdvisorViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketHistoryRepository, _esi, _clipboardService, WatchlistService)
@@ -441,6 +451,7 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Price History",
+            Category = "Market",
             RequiresAuthentication = true,
             CacheInstance = true,
             Factory = () => new PriceHistoryViewModel(
@@ -452,9 +463,11 @@ public partial class MainViewModel : ViewModelBase
                 _sdeDb)
         });
 
+        // --- Tools ---
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Hauling Rates",
+            Category = "Tools",
             Factory = () => new HaulingRatesViewModel(
                 _structureSettings,
                 _haulingRateService ?? new HaulingRateService(new UserPreferencesService()))
@@ -463,13 +476,14 @@ public partial class MainViewModel : ViewModelBase
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Indicator Guide",
-            IconGlyph = "\uE897",
+            Category = "Tools",
             Factory = () => new IndicatorGuideViewModel()
         });
 
         _allNavigationItems.Add(new NavigationItem
         {
             Label = "Settings",
+            Category = "Tools",
             Factory = () => _esi is not null && _authenticatedCharacterId is not null && _preferencesService is not null
                 ? new SettingsViewModel(_structureSettings, _themeService, _preferencesService, _esi, _authenticatedCharacterId.Value, _sdeUpdateService, _sdeDb, _marketRepository)
                 : new SettingsViewModel(_structureSettings, _themeService, _preferencesService ?? new UserPreferencesService(), _sdeUpdateService, _sdeDb, _marketRepository)
@@ -483,9 +497,21 @@ public partial class MainViewModel : ViewModelBase
         var selected = SelectedNavigationItem;
         NavigationItems.Clear();
 
-        foreach (var item in _allNavigationItems.Where(i => !i.RequiresAuthentication || IsAuthenticated))
-        {
+        var visibleItems = _allNavigationItems
+            .Where(i => !i.RequiresAuthentication || IsAuthenticated)
+            .ToList();
+
+        foreach (var item in visibleItems)
             NavigationItems.Add(item);
+
+        // Rebuild grouped navigation
+        NavigationGroups.Clear();
+        var categoryOrder = new[] { "Industry", "Market", "Tools" };
+        foreach (var category in categoryOrder)
+        {
+            var groupItems = visibleItems.Where(i => i.Category == category).ToArray();
+            if (groupItems.Length > 0)
+                NavigationGroups.Add(new NavigationGroup(category, groupItems));
         }
 
         if (selected is not null && NavigationItems.Contains(selected))
@@ -499,13 +525,22 @@ public partial class MainViewModel : ViewModelBase
         RefreshNavigationItems();
     }
 
-    partial void OnSelectedNavigationItemChanged(NavigationItem? value)
+    partial void OnSelectedNavigationItemChanged(NavigationItem? oldValue, NavigationItem? newValue)
     {
-        if (value is not null)
+        if (oldValue is not null)
+            oldValue.IsSelected = false;
+
+        if (newValue is not null)
         {
-            CurrentView = value.GetOrCreateInstance();
-            StatusMessage = value.Label;
+            newValue.IsSelected = true;
+            CurrentView = newValue.GetOrCreateInstance();
+            StatusMessage = newValue.Label;
             UpdateViewStatus();
+
+            // Refresh ownership data when navigating to Blueprint Library
+            // (ownership may have changed since last ESI sync)
+            if (CurrentView is BlueprintLibraryViewModel blueprintVm)
+                _ = blueprintVm.RefreshOwnershipAsync();
         }
         else
         {
@@ -522,6 +557,13 @@ public partial class MainViewModel : ViewModelBase
         {
             SelectedNavigationItem = NavigationItems[index];
         }
+    }
+
+    [RelayCommand]
+    private void SelectNavItem(NavigationItem? item)
+    {
+        if (item is not null)
+            SelectedNavigationItem = item;
     }
 
     [RelayCommand]

@@ -170,6 +170,7 @@ public class LocalDbContext : DbContext
 
         builder.Entity<IndustryJob>(e =>
         {
+            e.HasBaseType((Type?)null);
             e.ToTable("industry_jobs");
             e.HasKey(x => x.JobId);
             e.Property(x => x.JobId).ValueGeneratedNever();
@@ -185,6 +186,7 @@ public class LocalDbContext : DbContext
 
         builder.Entity<CharacterBlueprint>(e =>
         {
+            e.HasBaseType((Type?)null);
             e.ToTable("character_blueprints");
             e.HasKey(x => x.ItemId);
             e.Property(x => x.ItemId).ValueGeneratedNever();
