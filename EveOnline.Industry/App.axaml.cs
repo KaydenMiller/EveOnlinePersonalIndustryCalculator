@@ -108,10 +108,13 @@ public partial class App : Application
         services.AddSingleton<ProductionChainBuildService>();
         services.AddSingleton<IndustryJobRepository>();
         services.AddSingleton<IIndustryJobRepository>(sp => sp.GetRequiredService<IndustryJobRepository>());
+        services.AddSingleton<SkillRepository>();
+        services.AddSingleton<ISkillRepository>(sp => sp.GetRequiredService<SkillRepository>());
         services.AddSingleton<IndustrySyncService>(sp =>
             new IndustrySyncService(
                 sp.GetRequiredService<EsiClient>(),
                 sp.GetRequiredService<IIndustryJobRepository>(),
+                sp.GetRequiredService<ISkillRepository>(),
                 (EsiTokenProvider)sp.GetRequiredService<ITokenProvider>(),
                 sp.GetRequiredService<EveOnlineDbContext>()));
         services.AddHttpClient("sde", client =>

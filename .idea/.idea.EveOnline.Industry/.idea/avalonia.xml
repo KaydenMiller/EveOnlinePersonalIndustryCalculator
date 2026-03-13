@@ -6,6 +6,7 @@
         <entry key="EveOnline.Industry/App.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/BlueprintLibrary.axaml" value="EveOnline.Industry.Browser/EveOnline.Industry.Browser.csproj" />
         <entry key="EveOnline.Industry/Views/BlueprintLibraryView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
+        <entry key="EveOnline.Industry/Views/CharacterProfileView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/MainView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/MainWindow.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />
         <entry key="EveOnline.Industry/Views/MarketComparisonView.axaml" value="EveOnline.Industry.Desktop/EveOnline.Industry.Desktop.csproj" />

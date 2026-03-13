@@ -23,17 +23,20 @@ public class IndustrySyncService
 
     private readonly EsiClient _esiClient;
     private readonly IIndustryJobRepository _jobRepository;
+    private readonly ISkillRepository _skillRepository;
     private readonly EsiTokenProvider _tokenProvider;
     private readonly EveOnlineDbContext _sdeDb;
 
     public IndustrySyncService(
         EsiClient esiClient,
         IIndustryJobRepository jobRepository,
+        ISkillRepository skillRepository,
         EsiTokenProvider tokenProvider,
         EveOnlineDbContext sdeDb)
     {
         _esiClient = esiClient;
         _jobRepository = jobRepository;
+        _skillRepository = skillRepository;
         _tokenProvider = tokenProvider;
         _sdeDb = sdeDb;
     }
@@ -51,6 +54,15 @@ public class IndustrySyncService
             _sdeDb.InvTypes
                 .AsNoTracking()
                 .ToDictionary(t => t.TypeId, t => t.TypeName ?? $"Type {t.TypeId}"),
+            cancellationToken);
+
+        // Preload skill group info from SDE (categoryID = 16 is Skills)
+        var skillGroups = await Task.Run(() =>
+            (from t in _sdeDb.InvTypes.AsNoTracking()
+             join g in _sdeDb.InvGroups.AsNoTracking() on t.GroupId equals g.GroupId
+             where g.CategoryId == 16
+             select new { t.TypeId, g.GroupId, GroupName = g.GroupName ?? $"Group {g.GroupId}" })
+            .ToDictionary(x => x.TypeId, x => (x.GroupId, x.GroupName)),
             cancellationToken);
 
         // Preload character names
@@ -74,6 +86,7 @@ public class IndustrySyncService
 
                     await SyncCharacterJobsAsync(characterId, typeNames, cancellationToken);
                     await SyncCharacterBlueprintsAsync(characterId, typeNames, cancellationToken);
+                    await SyncCharacterSkillsAsync(characterId, typeNames, skillGroups, cancellationToken);
                 }
                 catch (Exception ex)
                 {
@@ -179,6 +192,53 @@ public class IndustrySyncService
 
         Log.Information("Synced {Count} blueprints for character {CharacterId}",
             blueprints.Count, characterId);
+    }
+
+    public async Task SyncCharacterSkillsAsync(
+        CharacterId characterId,
+        Dictionary<int, string>? typeNames = null,
+        Dictionary<int, (int GroupId, string GroupName)>? skillGroups = null,
+        CancellationToken cancellationToken = default)
+    {
+        var esiSkills = await _esiClient.Skills.GetCharacterSkills(characterId);
+
+        typeNames ??= await Task.Run(() =>
+            _sdeDb.InvTypes
+                .AsNoTracking()
+                .ToDictionary(t => t.TypeId, t => t.TypeName ?? $"Type {t.TypeId}"),
+            cancellationToken);
+
+        skillGroups ??= await Task.Run(() =>
+            (from t in _sdeDb.InvTypes.AsNoTracking()
+             join g in _sdeDb.InvGroups.AsNoTracking() on t.GroupId equals g.GroupId
+             where g.CategoryId == 16
+             select new { t.TypeId, g.GroupId, GroupName = g.GroupName ?? $"Group {g.GroupId}" })
+            .ToDictionary(x => x.TypeId, x => (x.GroupId, x.GroupName)),
+            cancellationToken);
+
+        var skills = esiSkills.Skills.Select(esiSkill =>
+        {
+            var skillId = (int)(long)esiSkill.SkillId;
+            var (groupId, groupName) = skillGroups.GetValueOrDefault(skillId, (0, "Unknown"));
+
+            return new CharacterSkill
+            {
+                CharacterId = characterId,
+                SkillId = skillId,
+                SkillName = typeNames.GetValueOrDefault(skillId, $"Skill {skillId}"),
+                GroupName = groupName,
+                GroupId = groupId,
+                ActiveSkillLevel = (int)esiSkill.ActiveSkillLevel,
+                TrainedSkillLevel = (int)esiSkill.TrainedSkillLevel,
+                SkillpointsInSkill = esiSkill.SkillPointsInSkill
+            };
+        }).ToList();
+
+        await _skillRepository.UpsertSkillsAsync(characterId, skills,
+            esiSkills.TotalSkillPoints, esiSkills.UnallocatedSkillPoints);
+
+        Log.Information("Synced {Count} skills for character {CharacterId}",
+            skills.Count, characterId);
     }
 
     private static Instant ParseEsiDate(string dateStr)

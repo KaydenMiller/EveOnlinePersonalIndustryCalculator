@@ -153,6 +153,75 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("character_blueprints", (string)null);
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.CharacterSkill", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("character_id");
+
+                    b.Property<int>("SkillId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("skill_id");
+
+                    b.Property<int>("ActiveSkillLevel")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("active_skill_level");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("GroupName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("group_name");
+
+                    b.Property<string>("SkillName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("skill_name");
+
+                    b.Property<long>("SkillpointsInSkill")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("skillpoints_in_skill");
+
+                    b.Property<int>("TrainedSkillLevel")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("trained_skill_level");
+
+                    b.HasKey("CharacterId", "SkillId");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("CharacterId", "GroupId");
+
+                    b.ToTable("character_skills", (string)null);
+                });
+
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.CharacterSkillSummary", b =>
+                {
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("character_id");
+
+                    b.Property<string>("SyncedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("synced_at");
+
+                    b.Property<long>("TotalSp")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("total_sp");
+
+                    b.Property<long>("UnallocatedSp")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("unallocated_sp");
+
+                    b.HasKey("CharacterId");
+
+                    b.ToTable("character_skill_summaries", (string)null);
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.IndustryJob", b =>
                 {
                     b.Property<int>("JobId")

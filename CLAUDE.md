@@ -62,6 +62,11 @@ All ESI Endpoints must follow the CCP guildlines for ESI. These guidelines are l
 - https://developers.eveonline.com/docs/guides/useful-formulae/
 - https://developers.eveonline.com/docs/community/
 
+## Domain Driven Design
+This project trys to follow the prinicpals of domain driven design. Where possible we should not have annemic domain models. 
+We should use aggregates and aggregate roots based on the domain that they are associated with. Concepts and simple values should be created
+as strongly typed Ids or as value objects where applicable.
+
 ## Solution Structure
 
 ```

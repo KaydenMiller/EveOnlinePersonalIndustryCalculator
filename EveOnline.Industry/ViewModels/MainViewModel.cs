@@ -83,6 +83,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly BlueprintBuildService? _blueprintBuildService;
     private readonly IndustrySyncService? _industrySyncService;
     private readonly IIndustryJobRepository? _industryJobRepository;
+    private readonly ISkillRepository? _skillRepository;
     private readonly ProductionChainBuildService? _productionChainService;
     private readonly ITokenProvider? _tokenProvider;
     private readonly List<NavigationItem> _allNavigationItems = new();
@@ -133,7 +134,8 @@ public partial class MainViewModel : ViewModelBase
         IndustrySyncService industrySyncService,
         IIndustryJobRepository industryJobRepository,
         ProductionChainBuildService productionChainService,
-        ITokenProvider tokenProvider)
+        ITokenProvider tokenProvider,
+        ISkillRepository skillRepository)
     {
         _esi = esi;
         _authentication = authentication;
@@ -153,6 +155,7 @@ public partial class MainViewModel : ViewModelBase
         _industryJobRepository = industryJobRepository;
         _productionChainService = productionChainService;
         _tokenProvider = tokenProvider;
+        _skillRepository = skillRepository;
         WatchlistService = watchlistService;
         InitializeNavigation();
         _ = TryRestoreSessionAndResolve();
@@ -375,6 +378,19 @@ public partial class MainViewModel : ViewModelBase
 
     private void InitializeNavigation()
     {
+        // --- Characters ---
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Character Profile",
+            Category = "Characters",
+            RequiresAuthentication = true,
+            CacheInstance = true,
+            Factory = () => _skillRepository is not null
+                ? new CharacterProfileViewModel(_skillRepository, _sdeDb,
+                    Characters.Select(c => (c.CharacterId, c.Name)))
+                : new CharacterProfileViewModel()
+        });
+
         // --- Industry ---
         _allNavigationItems.Add(new NavigationItem
         {
@@ -506,7 +522,7 @@ public partial class MainViewModel : ViewModelBase
 
         // Rebuild grouped navigation
         NavigationGroups.Clear();
-        var categoryOrder = new[] { "Industry", "Market", "Tools" };
+        var categoryOrder = new[] { "Characters", "Industry", "Market", "Tools" };
         foreach (var category in categoryOrder)
         {
             var groupItems = visibleItems.Where(i => i.Category == category).ToArray();

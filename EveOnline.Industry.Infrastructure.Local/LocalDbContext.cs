@@ -18,6 +18,8 @@ public class LocalDbContext : DbContext
     public DbSet<MarketHistoryEntry> MarketHistory { get; set; }
     public DbSet<IndustryJob> IndustryJobs { get; set; }
     public DbSet<CharacterBlueprint> CharacterBlueprints { get; set; }
+    public DbSet<CharacterSkill> CharacterSkills { get; set; }
+    public DbSet<CharacterSkillSummary> CharacterSkillSummaries { get; set; }
 
     public LocalDbContext()
     {
@@ -197,6 +199,21 @@ public class LocalDbContext : DbContext
 
             e.HasIndex(x => x.CharacterId);
             e.HasIndex(x => new { x.CharacterId, x.TypeId });
+        });
+
+        builder.Entity<CharacterSkill>(e =>
+        {
+            e.ToTable("character_skills");
+            e.HasKey(x => new { x.CharacterId, x.SkillId });
+
+            e.HasIndex(x => x.CharacterId);
+            e.HasIndex(x => new { x.CharacterId, x.GroupId });
+        });
+
+        builder.Entity<CharacterSkillSummary>(e =>
+        {
+            e.ToTable("character_skill_summaries");
+            e.HasKey(x => x.CharacterId);
         });
     }
 }

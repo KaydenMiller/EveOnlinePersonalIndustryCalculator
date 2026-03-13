@@ -1,0 +1,272 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+             x:Class="EveOnline.Industry.Views.CharacterProfileView"
+             x:DataType="vm:CharacterProfileViewModel">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="SkillGroupCardTemplate" DataType="vm:SkillGroupNode">
+            <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                    CornerRadius="6"
+                    Padding="12"
+                    Margin="0,0,0,8">
+                <Expander IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Stretch">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto,Auto">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding GroupName}"
+                                       FontWeight="SemiBold"
+                                       FontSize="13"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding SkillCount, StringFormat={}{0} skills}"
+                                       FontSize="11"
+                                       Opacity="0.5"
+                                       VerticalAlignment="Center"
+                                       Margin="0,0,12,0"/>
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding GroupSpFormatted}"
+                                       FontSize="11"
+                                       Opacity="0.6"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Expander.Header>
+                    <ItemsControl ItemsSource="{Binding Skills}"
+                                  x:CompileBindings="False"
+                                  Margin="4,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:CharacterSkillRow">
+                                <Panel>
+                                    <!-- Magic 14 highlight background -->
+                                    <Border BorderBrush="#FFD700"
+                                            BorderThickness="2,0,0,0"
+                                            Background="#18FFD700"
+                                            CornerRadius="2"
+                                            Margin="0,1">
+                                        <Border.IsVisible>
+                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                <Binding Path="IsMagic14"/>
+                                                <Binding Path="DataContext.HighlightMagic14"
+                                                         RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
+                                            </MultiBinding>
+                                        </Border.IsVisible>
+                                    </Border>
+                                    <!-- Skill row content -->
+                                    <Border Padding="6,3" Background="Transparent">
+                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                                            <!-- Magic 14 star indicator -->
+                                            <TextBlock Grid.Column="0"
+                                                       Text="&#x2605;"
+                                                       FontSize="10"
+                                                       Foreground="#FFD700"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,4,0">
+                                                <TextBlock.IsVisible>
+                                                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                        <Binding Path="IsMagic14"/>
+                                                        <Binding Path="DataContext.HighlightMagic14"
+                                                                 RelativeSource="{RelativeSource AncestorType=ItemsControl}"/>
+                                                    </MultiBinding>
+                                                </TextBlock.IsVisible>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding SkillName}"
+                                                       FontSize="12"
+                                                       VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="2"
+                                                       Text="{Binding LevelDisplay}"
+                                                       FontSize="14"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,6,0"
+                                                       Foreground="{DynamicResource SystemAccentColor}"/>
+                                            <TextBlock Grid.Column="3"
+                                                       Text="{Binding LevelText}"
+                                                       FontSize="11"
+                                                       Opacity="0.6"
+                                                       VerticalAlignment="Center"
+                                                       Width="48"
+                                                       TextAlignment="Center"/>
+                                            <TextBlock Grid.Column="4"
+                                                       Text="{Binding SkillpointsFormatted}"
+                                                       FontSize="11"
+                                                       Opacity="0.7"
+                                                       VerticalAlignment="Center"
+                                                       HorizontalAlignment="Right"
+                                                       Width="80"
+                                                       TextAlignment="Right"/>
+                                        </Grid>
+                                    </Border>
+                                </Panel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*">
+
+        <!-- Row 0: Character Header Card -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                CornerRadius="6"
+                Padding="16"
+                Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <!-- Portrait -->
+                <Border CornerRadius="6" ClipToBounds="True"
+                        Width="128" Height="128"
+                        IsVisible="{Binding CharacterPortraitUrl, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <Image Width="128" Height="128"
+                           asyncImageLoader:ImageLoader.Source="{Binding CharacterPortraitUrl}"
+                           Stretch="UniformToFill"/>
+                </Border>
+
+                <!-- Character Info -->
+                <StackPanel VerticalAlignment="Center" Spacing="4">
+                    <TextBlock Text="{Binding CharacterNameDisplay}"
+                               FontSize="24"
+                               FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding CharacterIdDisplay}"
+                               FontSize="12"
+                               Opacity="0.5"/>
+                    <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,8,0,0">
+                        <TextBlock Text="Total SP:"
+                                   FontSize="13"
+                                   Opacity="0.6"/>
+                        <TextBlock Text="{Binding TotalSpText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Unallocated:"
+                                   FontSize="13"
+                                   Opacity="0.6"/>
+                        <TextBlock Text="{Binding UnallocatedSpText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Skills:"
+                                   FontSize="13"
+                                   Opacity="0.6"/>
+                        <TextBlock Text="{Binding SkillCountText}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"/>
+                    </StackPanel>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 1: Filter Bar -->
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    Spacing="12"
+                    Margin="0,0,0,8">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Character:"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Opacity="0.6"/>
+                <ComboBox ItemsSource="{Binding CharacterFilterOptions}"
+                          SelectedItem="{Binding SelectedCharacterFilter}"
+                          MinWidth="150"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBox Text="{Binding SearchText}"
+                     Watermark="Search skills..."
+                     Width="250"
+                     VerticalAlignment="Center"/>
+            <CheckBox Content="Trained only"
+                      IsChecked="{Binding ShowTrainedOnly}"
+                      VerticalAlignment="Center"/>
+            <Border Background="{DynamicResource SystemControlBackgroundChromeMediumBrush}"
+                    CornerRadius="4"
+                    Padding="8,0"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <CheckBox Content="Highlight Magic 14"
+                              IsChecked="{Binding HighlightMagic14}"
+                              VerticalAlignment="Center"/>
+                    <CheckBox Content="Magic 14 only"
+                              IsChecked="{Binding ShowMagic14Only}"
+                              VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+            <Button Command="{Binding ToggleExpandAllCommand}"
+                    Padding="8,4"
+                    VerticalAlignment="Center"
+                    FontSize="11">
+                <Panel>
+                    <TextBlock Text="Collapse All" IsVisible="{Binding AllExpanded}"/>
+                    <TextBlock Text="Expand All" IsVisible="{Binding !AllExpanded}"/>
+                </Panel>
+            </Button>
+            <TextBlock Text="{Binding Magic14StatusText}"
+                       FontSize="11"
+                       Opacity="0.7"
+                       VerticalAlignment="Center"
+                       IsVisible="{Binding Magic14StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
+
+        <!-- Row 2: Skills Multi-Column Layout -->
+        <ScrollViewer Grid.Row="2"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid ColumnDefinitions="*,8,*,8,*">
+                <!-- Column 1 -->
+                <ItemsControl Grid.Column="0"
+                              ItemsSource="{Binding Column1Groups}"
+                              ItemTemplate="{StaticResource SkillGroupCardTemplate}"/>
+
+                <!-- Column 2 -->
+                <ItemsControl Grid.Column="2"
+                              ItemsSource="{Binding Column2Groups}"
+                              ItemTemplate="{StaticResource SkillGroupCardTemplate}"/>
+
+                <!-- Column 3 -->
+                <ItemsControl Grid.Column="4"
+                              ItemsSource="{Binding Column3Groups}"
+                              ItemTemplate="{StaticResource SkillGroupCardTemplate}"/>
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Loading overlay -->
+        <Border Grid.Row="2"
+                Background="#80000000"
+                IsVisible="{Binding IsLoading}"
+                CornerRadius="4">
+            <StackPanel VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Spacing="8">
+                <ProgressBar IsIndeterminate="True" Width="200"/>
+                <TextBlock Text="{Binding StatusText}"
+                           Foreground="White"
+                           HorizontalAlignment="Center"
+                           FontSize="12"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Empty state -->
+        <TextBlock Grid.Row="2"
+                   Text="No skills found. Sync ESI data to load character skills."
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Opacity="0.4"
+                   FontSize="14">
+            <TextBlock.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="!IsLoading"/>
+                    <Binding Path="!Column1Groups.Count"/>
+                </MultiBinding>
+            </TextBlock.IsVisible>
+        </TextBlock>
+    </Grid>
+</UserControl>
