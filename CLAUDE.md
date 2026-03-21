@@ -67,6 +67,15 @@ This project trys to follow the prinicpals of domain driven design. Where possib
 We should use aggregates and aggregate roots based on the domain that they are associated with. Concepts and simple values should be created
 as strongly typed Ids or as value objects where applicable.
 
+## Database Tools
+### Entity Framework Core
+
+### Dapper
+When to use:
+    - High performance queries or queries that would be to complicated to represent with Entity Framework Linq / Fluent api queries.
+
+
+
 ## Solution Structure
 
 ```

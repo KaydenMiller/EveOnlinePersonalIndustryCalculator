@@ -1,22 +1,29 @@
+using System.Diagnostics;
 using Dapper;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
 public class SkillRepository : ISkillRepository
 {
     private readonly string _connectionString;
+    private readonly ILogger<SkillRepository> _logger;
 
-    public SkillRepository(LocalDbConnectionString connectionString)
+    public SkillRepository(LocalDbConnectionString connectionString, ILogger<SkillRepository> logger)
     {
         _connectionString = connectionString.Value;
+        _logger = logger;
     }
 
     public async Task<List<CharacterSkill>> GetSkillsAsync(CharacterId characterId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("SkillRepository.GetSkillsAsync");
+        span?.SetTag("character_id", characterId.Value);
+        _logger.LogDebug("Getting skills for character {CharacterId}", characterId.Value);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
@@ -29,6 +36,9 @@ public class SkillRepository : ISkillRepository
 
     public async Task<(long TotalSp, long UnallocatedSp)> GetSkillSummaryAsync(CharacterId characterId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("SkillRepository.GetSkillSummaryAsync");
+        span?.SetTag("character_id", characterId.Value);
+        _logger.LogDebug("Getting skill summary for character {CharacterId}", characterId.Value);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
 
@@ -41,6 +51,10 @@ public class SkillRepository : ISkillRepository
 
     public async Task UpsertSkillsAsync(CharacterId characterId, List<CharacterSkill> skills, long totalSp, long unallocatedSp)
     {
+        using var span = InfraObservability.Tracer.StartActivity("SkillRepository.UpsertSkillsAsync");
+        span?.SetTag("character_id", characterId.Value);
+        span?.SetTag("skill_count", skills.Count);
+        _logger.LogInformation("Upserting {SkillCount} skills for character {CharacterId}", skills.Count, characterId.Value);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();

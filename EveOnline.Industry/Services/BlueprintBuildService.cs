@@ -7,6 +7,7 @@ using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.Services;
 using EveOnline.Industry.Domain.ValueObjects;
+using EveOnline.Industry.Observability;
 
 namespace EveOnline.Industry.Services;
 
@@ -47,8 +48,13 @@ public class BlueprintBuildService
         SecurityLevel security,
         Func<int, double?> priceProvider,
         Dictionary<int, MakeOrBuy>? makeOrBuyDecisions = null,
-        double systemCostIndex = 0.0)
+        double systemCostIndex = 0.0,
+        Dictionary<int, long>? materialOnHand = null)
     {
+        using var span = AppObservability.Tracer.StartActivity("BlueprintBuildService.CalculateAsync");
+        span?.SetTag("blueprint.type_id", blueprintTypeId);
+        span?.SetTag("runs", runs);
+
         var blueprint = await _blueprintRepo.GetBlueprintByTypeIdAsync(blueprintTypeId);
         if (blueprint is null) return null;
 
@@ -74,7 +80,7 @@ public class BlueprintBuildService
         // Build the BOM tree
         var decisions = makeOrBuyDecisions ?? new Dictionary<int, MakeOrBuy>();
         var bomTree = await BuildBomTreeAsync(
-            mfgActivity, runs, meLevel, facilityMe, rigMe, priceProvider, decisions, depth: 0);
+            mfgActivity, runs, meLevel, facilityMe, rigMe, priceProvider, decisions, depth: 0, materialOnHand);
 
         // Flatten BOM for DataGrid display
         var flatBom = BlueprintBuildResult.FlattenBom(bomTree);
@@ -123,7 +129,8 @@ public class BlueprintBuildService
         double rigMe,
         Func<int, double?> priceProvider,
         Dictionary<int, MakeOrBuy> decisions,
-        int depth)
+        int depth,
+        Dictionary<int, long>? materialOnHand = null)
     {
         var lines = new List<BomLine>();
         if (activity.RequiredMaterials is null) return lines;
@@ -161,7 +168,7 @@ public class BlueprintBuildService
 
                         children = await BuildBomTreeAsync(
                             subMfg, subRuns, meLevel, facilityMe, rigMe,
-                            priceProvider, decisions, depth + 1);
+                            priceProvider, decisions, depth + 1, materialOnHand);
 
                         totalCost = CalculateTotalMaterialCost(children);
                     }
@@ -192,7 +199,10 @@ public class BlueprintBuildService
                 IsBuildable = isBuildable,
                 MakeOrBuy = makeOrBuy,
                 Depth = depth,
-                Children = children
+                Children = children,
+                QuantityOnHand = materialOnHand is not null
+                    ? materialOnHand.TryGetValue(typeId, out var onHand) ? onHand : 0
+                    : null
             });
         }
 

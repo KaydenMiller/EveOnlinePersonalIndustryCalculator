@@ -504,6 +504,71 @@ namespace EveOnline.Industry.Infrastructure.Local.Migrations
                     b.ToTable("market_history", (string)null);
                 });
 
+            modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.Asset.CharacterAsset", b =>
+                {
+                    b.Property<long>("ItemId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("item_id");
+
+                    b.Property<long>("CharacterId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("character_id");
+
+                    b.Property<bool>("IsSingleton")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_singleton");
+
+                    b.Property<string>("LocationFlag")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("location_flag");
+
+                    b.Property<long>("LocationId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("location_id");
+
+                    b.Property<string>("LocationName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("location_name");
+
+                    b.Property<string>("LocationType")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("location_type");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("SyncedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("synced_at");
+
+                    b.Property<int>("TypeId")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("type_id");
+
+                    b.Property<string>("TypeName")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("type_name");
+
+                    b.Property<double?>("Volume")
+                        .HasColumnType("REAL")
+                        .HasColumnName("volume");
+
+                    b.HasKey("ItemId");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("CharacterId", "LocationId");
+
+                    b.HasIndex("CharacterId", "TypeId");
+
+                    b.ToTable("character_assets", (string)null);
+                });
+
             modelBuilder.Entity("EveOnline.Industry.Domain.Aggregates.AuthToken", b =>
                 {
                     b.HasOne("EveOnline.Industry.Domain.Aggregates.Character", "Character")

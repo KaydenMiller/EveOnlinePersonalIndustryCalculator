@@ -1,5 +1,6 @@
 ﻿using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
+using EveOnline.Industry.Domain.Aggregates.Asset;
 using EveOnline.Industry.Domain.Aggregates.Market;
 using EveOnline.Industry.Domain.Aggregates.MarketHistory;
 using EveOnline.Industry.Domain.Entities.Ids;
@@ -20,6 +21,7 @@ public class LocalDbContext : DbContext
     public DbSet<CharacterBlueprint> CharacterBlueprints { get; set; }
     public DbSet<CharacterSkill> CharacterSkills { get; set; }
     public DbSet<CharacterSkillSummary> CharacterSkillSummaries { get; set; }
+    public DbSet<CharacterAsset> CharacterAssets { get; set; }
 
     public LocalDbContext()
     {
@@ -214,6 +216,21 @@ public class LocalDbContext : DbContext
         {
             e.ToTable("character_skill_summaries");
             e.HasKey(x => x.CharacterId);
+        });
+
+        builder.Entity<CharacterAsset>(e =>
+        {
+            e.HasBaseType((Type?)null);
+            e.ToTable("character_assets");
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            e.Ignore(x => x.Id);
+            e.Ignore(x => x.CreatedAt);
+            e.Ignore(x => x.UpdatedAt);
+
+            e.HasIndex(x => x.CharacterId);
+            e.HasIndex(x => new { x.CharacterId, x.LocationId });
+            e.HasIndex(x => new { x.CharacterId, x.TypeId });
         });
     }
 }

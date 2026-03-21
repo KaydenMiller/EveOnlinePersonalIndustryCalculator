@@ -5,7 +5,8 @@ using System.Threading.Tasks;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Aggregates;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
+using EveOnline.Industry.Domain.Repositories;
+using EveOnline.Industry.Observability;
 using Flurl.Http;
 using Microsoft.Extensions.Options;
 using NodaTime;
@@ -14,13 +15,13 @@ namespace EveOnline.Industry.Services;
 
 public class AuthenticationService
 {
-    private readonly CharacterRepository _characterRepository;
+    private readonly ICharacterRepository _characterRepository;
     private readonly IBrowserLauncher _browserLauncher;
     private readonly ITokenProvider _tokenProvider;
     private readonly EveOnlineAuthOptions _authOptions;
 
     public AuthenticationService(
-        CharacterRepository characterRepository,
+        ICharacterRepository characterRepository,
         IBrowserLauncher browserLauncher,
         ITokenProvider tokenProvider,
         IOptions<EveOnlineAuthOptions> authOptions)
@@ -43,6 +44,8 @@ public class AuthenticationService
     /// </summary>
     public async Task<List<AuthenticationResult>> TryRestoreAllSessions(CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("AuthenticationService.TryRestoreAllSessions");
+
         var results = new List<AuthenticationResult>();
         var characters = await _characterRepository.GetCharacters();
 
@@ -99,6 +102,8 @@ public class AuthenticationService
 
     public async Task<AuthenticationResult?> Authenticate(CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("AuthenticationService.Authenticate");
+
         using var auth = new AuthorizationServer(_browserLauncher, _authOptions.ClientId, _authOptions.Scopes);
         var tokenResponse = await auth.Authorize(cancellationToken);
         if (tokenResponse is null)

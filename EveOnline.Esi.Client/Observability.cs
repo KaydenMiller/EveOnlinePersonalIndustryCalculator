@@ -5,7 +5,7 @@ using EveOnline.Core.Ids;
 
 namespace EveOnline.Esi.Client;
 
-internal static class Observability
+public static class Observability
 {
     private static readonly Assembly Assembly = Assembly.GetExecutingAssembly();
     private static readonly string ApplicationName = Assembly.GetName().Name ?? "EveOnline.Esi.Client";

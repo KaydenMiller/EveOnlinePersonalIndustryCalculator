@@ -1,4 +1,4 @@
-namespace EveOnline.Industry.Infrastructure.Local.Persistance;
+namespace EveOnline.Industry.Domain.Repositories;
 
 /// <summary>
 /// Flat DTO returned from the raw SQL comparison query.

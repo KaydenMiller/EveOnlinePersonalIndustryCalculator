@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using EveOnline.Industry.ViewModels;
-using Serilog;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EveOnline.Industry.Services;
 
@@ -113,6 +114,25 @@ public class UserPreferences
 
     // Multi-character (Phase A)
     public long? LastPrimaryCharacterId { get; set; }
+
+    // OpenTelemetry collector export
+    public OtlpSettings Otlp { get; set; } = new();
+}
+
+public class OtlpSettings
+{
+    /// <summary>Master on/off for OTLP export. File-based export always runs regardless.</summary>
+    public bool TelemetryEnabled { get; set; } = false;
+
+    /// <summary>gRPC endpoint, e.g. http://localhost:4317</summary>
+    public string? GrpcEndpoint { get; set; }
+
+    /// <summary>HTTP/protobuf endpoint, e.g. http://localhost:4318</summary>
+    public string? HttpEndpoint { get; set; }
+
+    public bool ExportTraces { get; set; } = true;
+    public bool ExportMetrics { get; set; } = true;
+    public bool ExportLogs { get; set; } = true;
 }
 
 public class ComparisonHistoryEntry
@@ -173,6 +193,11 @@ public class UserPreferencesService
 
     public UserPreferences Preferences { get; }
 
+    private ILogger<UserPreferencesService> _logger = NullLogger<UserPreferencesService>.Instance;
+
+    // Called after DI is built so the real MEL logger (routed to OTLP) is used for all post-startup log calls.
+    internal void SetLogger(ILogger<UserPreferencesService> logger) => _logger = logger;
+
     public UserPreferencesService()
     {
         _filePath = Path.Combine(AppContext.BaseDirectory, "preferences.json");
@@ -188,7 +213,7 @@ public class UserPreferencesService
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to save preferences to {Path}", _filePath);
+            _logger.LogWarning(ex, "Failed to save preferences to {Path}", _filePath);
         }
     }
 
@@ -204,7 +229,7 @@ public class UserPreferencesService
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to load preferences from {Path}, using defaults", _filePath);
+            _logger.LogWarning(ex, "Failed to load preferences from {Path}, using defaults", _filePath);
         }
 
         return new UserPreferences();

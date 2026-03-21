@@ -14,8 +14,8 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Domain.Services;
 using EveOnline.Industry.Domain.ValueObjects;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
@@ -29,7 +29,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
 {
     private readonly StructureSettingsService _structureSettings;
     private readonly UserPreferencesService _preferencesService;
-    private readonly StructureMarketRepository _repository;
+    private readonly IStructureMarketRepository _repository;
     private readonly MarketSyncService? _syncService;
     private readonly HaulingRateService? _haulingRateService;
     private readonly EsiClient? _esi;
@@ -220,7 +220,7 @@ public partial class MarketComparisonViewModel : ViewModelBase, IStatusProvider
     public MarketComparisonViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
-        StructureMarketRepository repository,
+        IStructureMarketRepository repository,
         HaulingRateService? haulingRateService = null,
         MarketSyncService? syncService = null,
         EsiClient? esi = null,

@@ -9,7 +9,6 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -21,7 +20,7 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
     private readonly ProductionChainBuildService _chainService;
     private readonly IBlueprintRepository _blueprintRepo;
     private readonly StructureSettingsService _structureSettings;
-    private readonly StructureMarketRepository? _marketRepo;
+    private readonly IStructureMarketRepository? _marketRepo;
     private readonly ClipboardService? _clipboardService;
     private readonly EveOnlineDbContext? _sdeDb;
 
@@ -138,7 +137,7 @@ public partial class ProductionChainViewModel : ViewModelBase, IStatusProvider
         ProductionChainBuildService chainService,
         IBlueprintRepository blueprintRepo,
         StructureSettingsService structureSettings,
-        StructureMarketRepository? marketRepo = null,
+        IStructureMarketRepository? marketRepo = null,
         ClipboardService? clipboardService = null,
         EveOnlineDbContext? sdeDb = null)
     {

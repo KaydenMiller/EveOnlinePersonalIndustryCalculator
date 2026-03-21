@@ -8,11 +8,12 @@ using EveOnline.Esi.Client;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
+using EveOnline.Industry.Observability;
 using EveOnline.Industry.StaticData.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NodaTime;
 using NodaTime.Text;
-using Serilog;
 
 namespace EveOnline.Industry.Services;
 
@@ -24,21 +25,24 @@ public class IndustrySyncService
     private readonly EsiClient _esiClient;
     private readonly IIndustryJobRepository _jobRepository;
     private readonly ISkillRepository _skillRepository;
-    private readonly EsiTokenProvider _tokenProvider;
+    private readonly ITokenProvider _tokenProvider;
     private readonly EveOnlineDbContext _sdeDb;
+    private readonly ILogger<IndustrySyncService> _logger;
 
     public IndustrySyncService(
         EsiClient esiClient,
         IIndustryJobRepository jobRepository,
         ISkillRepository skillRepository,
-        EsiTokenProvider tokenProvider,
-        EveOnlineDbContext sdeDb)
+        ITokenProvider tokenProvider,
+        EveOnlineDbContext sdeDb,
+        ILogger<IndustrySyncService> logger)
     {
         _esiClient = esiClient;
         _jobRepository = jobRepository;
         _skillRepository = skillRepository;
         _tokenProvider = tokenProvider;
         _sdeDb = sdeDb;
+        _logger = logger;
     }
 
     public async Task SyncAllCharactersAsync(
@@ -46,8 +50,13 @@ public class IndustrySyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncAllCharactersAsync");
+
         var chars = characterIds.ToList();
         if (chars.Count == 0) return;
+
+        _logger.LogInformation("Starting industry sync for {CharacterCount} character(s)", chars.Count);
+        AppObservability.SyncOperationsCounter.Add(1);
 
         // Preload type names from SDE for denormalization
         var typeNames = await Task.Run(() =>
@@ -90,7 +99,9 @@ public class IndustrySyncService
                 }
                 catch (Exception ex)
                 {
-                    Log.Warning(ex, "Failed to sync industry data for character {CharacterId}", characterId);
+                    span?.RecordError(ex);
+                    AppObservability.SyncErrorsCounter.Add(1);
+                    _logger.LogWarning(ex, "Failed to sync industry data for character {CharacterId}", characterId);
                 }
             }
 
@@ -111,6 +122,8 @@ public class IndustrySyncService
         Dictionary<int, string>? typeNames = null,
         CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterJobsAsync");
+
         var esiJobs = await _esiClient.Industry.GetCharacterIndustryJobsAsync(
             characterId, includeCompleted: true, cancellationToken);
 
@@ -156,7 +169,7 @@ public class IndustrySyncService
 
         await _jobRepository.UpsertJobsAsync(jobs);
 
-        Log.Information("Synced {Count} industry jobs for character {CharacterId}",
+        _logger.LogInformation("Synced {Count} industry jobs for character {CharacterId}",
             jobs.Count, characterId);
     }
 
@@ -165,6 +178,8 @@ public class IndustrySyncService
         Dictionary<int, string>? typeNames = null,
         CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterBlueprintsAsync");
+
         var esiBlueprints = await _esiClient.Industry.GetCharacterBlueprintsAsync(
             characterId, cancellationToken);
 
@@ -190,7 +205,7 @@ public class IndustrySyncService
 
         await _jobRepository.UpsertBlueprintsAsync(characterId, blueprints);
 
-        Log.Information("Synced {Count} blueprints for character {CharacterId}",
+        _logger.LogInformation("Synced {Count} blueprints for character {CharacterId}",
             blueprints.Count, characterId);
     }
 
@@ -200,6 +215,8 @@ public class IndustrySyncService
         Dictionary<int, (int GroupId, string GroupName)>? skillGroups = null,
         CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterSkillsAsync");
+
         var esiSkills = await _esiClient.Skills.GetCharacterSkills(characterId);
 
         typeNames ??= await Task.Run(() =>
@@ -237,7 +254,7 @@ public class IndustrySyncService
         await _skillRepository.UpsertSkillsAsync(characterId, skills,
             esiSkills.TotalSkillPoints, esiSkills.UnallocatedSkillPoints);
 
-        Log.Information("Synced {Count} skills for character {CharacterId}",
+        _logger.LogInformation("Synced {Count} skills for character {CharacterId}",
             skills.Count, characterId);
     }
 

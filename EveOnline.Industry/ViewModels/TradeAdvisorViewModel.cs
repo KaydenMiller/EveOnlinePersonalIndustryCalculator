@@ -11,11 +11,12 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Domain.Aggregates.MarketHistory;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
-using Serilog;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -26,11 +27,12 @@ public record RankByOption(string DisplayName, string Value)
 
 public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
 {
+    private readonly ILogger<TradeAdvisorViewModel> _logger;
     private readonly StructureSettingsService _structureSettings;
     private readonly UserPreferencesService _preferencesService;
-    private readonly StructureMarketRepository _repository;
+    private readonly IStructureMarketRepository _repository;
     private readonly HaulingRateService? _haulingRateService;
-    private readonly MarketHistoryRepository? _marketHistoryRepository;
+    private readonly IMarketHistoryRepository? _marketHistoryRepository;
     private readonly EsiClient? _esi;
     private readonly ClipboardService? _clipboardService;
     private readonly WatchlistService? _watchlistService;
@@ -86,13 +88,15 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
     public TradeAdvisorViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
-        StructureMarketRepository repository,
+        IStructureMarketRepository repository,
         HaulingRateService? haulingRateService = null,
-        MarketHistoryRepository? marketHistoryRepository = null,
+        IMarketHistoryRepository? marketHistoryRepository = null,
         EsiClient? esi = null,
         ClipboardService? clipboardService = null,
-        WatchlistService? watchlistService = null)
+        WatchlistService? watchlistService = null,
+        ILogger<TradeAdvisorViewModel>? logger = null)
     {
+        _logger = logger ?? NullLogger<TradeAdvisorViewModel>.Instance;
         _structureSettings = structureSettings;
         _preferencesService = preferencesService;
         _repository = repository;
@@ -329,7 +333,7 @@ public partial class TradeAdvisorViewModel : ViewModelBase, IStatusProvider
                         }
                         catch (Exception ex)
                         {
-                            Log.Debug(ex, "Failed to fetch history for type {TypeId}", typeId);
+                            _logger.LogDebug(ex, "Failed to fetch history for type {TypeId}", typeId);
                         }
                         finally
                         {

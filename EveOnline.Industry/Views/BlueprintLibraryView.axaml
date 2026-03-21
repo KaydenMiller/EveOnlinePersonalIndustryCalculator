@@ -223,6 +223,10 @@
                                                 CellStyleClasses="right"/>
                             <DataGridTextColumn Header="Total Cost" Binding="{Binding TotalCost, Converter={StaticResource IskFmt}, ConverterParameter=isk}" Width="140"
                                                 CellStyleClasses="right"/>
+                            <DataGridTextColumn Header="On Hand" Binding="{Binding QuantityOnHand, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"
+                                                CellStyleClasses="right"/>
+                            <DataGridTextColumn Header="Deficit" Binding="{Binding Deficit, Converter={StaticResource IskFmt}, ConverterParameter=vol}" Width="90"
+                                                CellStyleClasses="right"/>
                             <DataGridTemplateColumn Header="Build" Width="60">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>

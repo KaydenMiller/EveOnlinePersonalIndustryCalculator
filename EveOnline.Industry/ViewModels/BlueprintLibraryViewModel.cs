@@ -6,14 +6,15 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.Services;
 using EveOnline.Industry.Domain.ValueObjects;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
-using Serilog;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -22,9 +23,12 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
     private readonly IBlueprintRepository _blueprintRepo;
     private readonly BlueprintBuildService _buildService;
     private readonly StructureSettingsService _structureSettings;
-    private readonly StructureMarketRepository? _marketRepo;
+    private readonly IStructureMarketRepository? _marketRepo;
     private readonly IIndustryJobRepository? _industryJobRepo;
+    private readonly IAssetRepository? _assetRepository;
+    private readonly List<CharacterId> _characterIds = [];
 
+    private readonly ILogger<BlueprintLibraryViewModel> _logger;
     private List<BlueprintSummary> _allBlueprints = [];
     private Dictionary<int, BlueprintOwnership> _ownershipLookup = new();
     private Dictionary<int, double> _priceCache = new();
@@ -149,20 +153,28 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         _blueprintRepo = null!;
         _buildService = null!;
         _structureSettings = new StructureSettingsService();
+        _logger = NullLogger<BlueprintLibraryViewModel>.Instance;
     }
 
     public BlueprintLibraryViewModel(
         IBlueprintRepository blueprintRepo,
         BlueprintBuildService buildService,
         StructureSettingsService structureSettings,
-        StructureMarketRepository? marketRepo = null,
-        IIndustryJobRepository? industryJobRepo = null)
+        IStructureMarketRepository? marketRepo = null,
+        IIndustryJobRepository? industryJobRepo = null,
+        IAssetRepository? assetRepository = null,
+        IEnumerable<CharacterId>? characterIds = null,
+        ILogger<BlueprintLibraryViewModel>? logger = null)
     {
         _blueprintRepo = blueprintRepo;
         _buildService = buildService;
         _structureSettings = structureSettings;
         _marketRepo = marketRepo;
         _industryJobRepo = industryJobRepo;
+        _assetRepository = assetRepository;
+        _logger = logger ?? NullLogger<BlueprintLibraryViewModel>.Instance;
+        if (characterIds is not null)
+            _characterIds.AddRange(characterIds);
 
         // Auto-select default structure for price lookups
         if (structureSettings.DefaultStructure is not null)
@@ -266,7 +278,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         }
         catch (Exception ex)
         {
-            Log.Warning(ex, "Failed to refresh blueprint ownership");
+            _logger.LogWarning(ex, "Failed to refresh blueprint ownership");
         }
     }
 
@@ -345,7 +357,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to load blueprints");
+            _logger.LogError(ex, "Failed to load blueprints");
             ErrorMessage = $"Failed to load blueprints: {ex.Message}";
         }
         finally
@@ -462,10 +474,27 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
             double? PriceProvider(int typeId) =>
                 prices.TryGetValue(typeId, out var price) ? price : null;
 
+            // Load material quantities from inventory when available
+            Dictionary<int, long>? materialOnHand = null;
+            if (_assetRepository is not null && _characterIds.Count > 0)
+            {
+                var quantities = new Dictionary<int, long>();
+                foreach (var charId in _characterIds)
+                {
+                    var charQty = await _assetRepository.GetMaterialQuantitiesAsync(charId);
+                    foreach (var (typeId, qty) in charQty)
+                    {
+                        quantities.TryGetValue(typeId, out var existing);
+                        quantities[typeId] = existing + qty;
+                    }
+                }
+                materialOnHand = quantities;
+            }
+
             var result = await Task.Run(() =>
                 _buildService.CalculateAsync(
                     blueprintTypeId, runs, me, te, facility, rig, security,
-                    PriceProvider, _makeOrBuyDecisions));
+                    PriceProvider, _makeOrBuyDecisions, materialOnHand: materialOnHand));
 
             if (result is null)
             {
@@ -489,7 +518,7 @@ public partial class BlueprintLibraryViewModel : ViewModelBase, IStatusProvider
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Blueprint calculation failed");
+            _logger.LogError(ex, "Blueprint calculation failed");
             ErrorMessage = $"Calculation failed: {ex.Message}";
         }
         finally

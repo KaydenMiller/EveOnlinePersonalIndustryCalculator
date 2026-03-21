@@ -9,9 +9,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Domain.Services;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Domain.Specifications;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 
 namespace EveOnline.Industry.ViewModels;
@@ -21,7 +21,7 @@ public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
     private readonly StructureSettingsService _structureSettings;
     private readonly UserPreferencesService? _preferencesService;
     private readonly MarketSyncService? _syncService;
-    private readonly StructureMarketRepository? _repository;
+    private readonly IStructureMarketRepository? _repository;
     private readonly EsiClient? _esi;
     private readonly ClipboardService? _clipboardService;
     private readonly WatchlistService? _watchlistService;
@@ -135,7 +135,7 @@ public partial class StructureOrdersViewModel : ViewModelBase, IStatusProvider
     public StructureOrdersViewModel(
         StructureSettingsService structureSettings,
         UserPreferencesService preferencesService,
-        StructureMarketRepository repository,
+        IStructureMarketRepository repository,
         MarketSyncService? _syncService = null,
         EsiClient? esi = null,
         ClipboardService? clipboardService = null,

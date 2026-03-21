@@ -1,4 +1,4 @@
-using EveOnline.Industry.Infrastructure.Local.Persistance;
+using EveOnline.Industry.Domain.Repositories;
 
 namespace EveOnline.Industry.ViewModels;
 

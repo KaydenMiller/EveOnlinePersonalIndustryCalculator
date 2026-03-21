@@ -1,22 +1,28 @@
+using System.Diagnostics;
 using EveOnline.Core.Ids;
 using EveOnline.Industry.Domain.Aggregates;
 using EveOnline.Industry.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
 public class CharacterRepository : ICharacterRepository
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<CharacterRepository> _logger;
 
-    public CharacterRepository(IServiceProvider serviceProvider)
+    public CharacterRepository(IServiceProvider serviceProvider, ILogger<CharacterRepository> logger)
     {
         _serviceProvider = serviceProvider;
+        _logger = logger;
     }
 
     public async Task<List<Character>> GetCharacters()
     {
+        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.GetCharacters");
+        _logger.LogDebug("Getting all characters");
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         return await db.Characters.AsNoTracking().Include(x => x.AuthToken).ToListAsync();
@@ -24,6 +30,9 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task<Character?> GetCharacter(CharacterId id)
     {
+        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.GetCharacter");
+        span?.SetTag("character_id", id.Value);
+        _logger.LogDebug("Getting character {CharacterId}", id.Value);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         return await db.Characters.AsNoTracking().SingleOrDefaultAsync(x => x.EsiCharacterId == id);
@@ -31,6 +40,9 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task DeleteCharacter(CharacterId esiCharacterId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.DeleteCharacter");
+        span?.SetTag("character_id", esiCharacterId.Value);
+        _logger.LogInformation("Deleting character {CharacterId}", esiCharacterId.Value);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
 
@@ -42,11 +54,15 @@ public class CharacterRepository : ICharacterRepository
         {
             db.Characters.Remove(character);
             await db.SaveChangesAsync();
+            _logger.LogInformation("Character {CharacterId} deleted", esiCharacterId.Value);
         }
     }
 
     public async Task UpsertCharacter(Character character)
     {
+        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.UpsertCharacter");
+        span?.SetTag("character_id", character.EsiCharacterId.Value);
+        _logger.LogInformation("Upserting character {CharacterId} ({CharacterName})", character.EsiCharacterId.Value, character.Name);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
 

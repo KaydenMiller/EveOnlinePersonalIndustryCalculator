@@ -29,7 +29,17 @@
       "WebFetch(domain:evecookbook.com)",
       "WebFetch(domain:ravworks.com)",
       "Bash(find /d/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry/ViewModels -name \"ViewModelBase.cs\" | head -1 | xargs cat)",
-      "Bash(cd /d \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && grep -n \"IndustryActivity\\\\|industryActivity\" EveOnline.Industry.StaticData.Infrastructure/Entities/EveOnlineDbContext.cs)"
+      "Bash(cd /d \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && grep -n \"IndustryActivity\\\\|industryActivity\" EveOnline.Industry.StaticData.Infrastructure/Entities/EveOnlineDbContext.cs)",
+      "Bash(cd \"D:/workspaces/eve-online/EveOnline.Industry\" && dotnet run --project EveOnline.Industry.Tests.Unit/EveOnline.Industry.Tests.Unit.csproj --filter \"ObservabilityTests\" 2>&1)",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\\\\EveOnline.Industry.Infrastructure.Local\" && dotnet ef migrations has-pending-model-changes -s ../EveOnline.Industry.Infrastructure.DummyExecutable/ 2>&1)",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\\\\EveOnline.Industry.Infrastructure.Local\" && dotnet ef migrations list -s ../EveOnline.Industry.Infrastructure.DummyExecutable/ 2>&1)",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\\\\EveOnline.Industry.Infrastructure.Local\" && dotnet ef migrations list -s ../EveOnline.Industry.Infrastructure.DummyExecutable/ 2>&1 | grep -v \"^info:\" | grep -v \"^Build\")",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && dotnet add EveOnline.Industry/EveOnline.Industry.csproj package OpenTelemetry --version 1.11.2 2>&1 | tail -3 && dotnet add EveOnline.Industry/EveOnline.Industry.csproj package OpenTelemetry.Exporter.OpenTelemetryProtocol --version 1.11.2 2>&1 | tail -3)",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && dotnet add EveOnline.Industry/EveOnline.Industry.csproj package OpenTelemetry.Extensions.Hosting --version 1.11.2 2>&1 | tail -2)",
+      "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && dotnet add EveOnline.Industry/EveOnline.Industry.csproj package OpenTelemetry.SemanticConventions --version 1.11.2 2>&1 | tail -2 && dotnet build EveOnline.Industry/EveOnline.Industry.csproj --no-incremental -v quiet 2>&1 | grep \"AddService\" | head -3)",
+      "Bash(find \"D:\\\\workspaces\\\\home-lab\" -type f \\\\\\( -name \"*otel*\" -o -name \"*opentelemetry*\" -o -name \"*collector*\" -o -name \"docker-compose*\" -o -name \"*grafana*\" -o -name \"*loki*\" \\\\\\) 2>/dev/null | head -50)",
+      "Bash(find \"D:\\\\workspaces\\\\home-lab\" -type f ! -path \"*\\\\.git*\" ! -path \"*\\\\.idea*\" ! -path \"*.tgz\" -exec file {} \\\\; 2>/dev/null | grep -v \"directory\")",
+      "Bash(find \"D:/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry\" -name \"appsettings*.json\" | xargs cat -n 2>/dev/null)"
     ]
   }
 }

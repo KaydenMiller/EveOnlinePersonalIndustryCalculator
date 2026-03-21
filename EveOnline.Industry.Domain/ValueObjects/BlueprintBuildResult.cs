@@ -31,6 +31,19 @@ public class BomLine
     public int Depth { get; init; }
     public List<BomLine> Children { get; init; } = [];
 
+    /// <summary>Quantity of this material currently in the character's inventory (null if not loaded).</summary>
+    public long? QuantityOnHand { get; init; }
+
+    /// <summary>Shortfall = max(0, AdjustedQuantity - QuantityOnHand). Null if inventory not loaded.</summary>
+    public long? Deficit => QuantityOnHand.HasValue
+        ? Math.Max(0, AdjustedQuantity - QuantityOnHand.Value)
+        : null;
+
+    /// <summary>True if on-hand quantity covers the required amount. Null if inventory not loaded.</summary>
+    public bool? IsMaterialAvailable => QuantityOnHand.HasValue
+        ? QuantityOnHand.Value >= AdjustedQuantity
+        : null;
+
     /// <summary>
     /// Indentation string for flat DataGrid display (2 spaces per depth level).
     /// </summary>

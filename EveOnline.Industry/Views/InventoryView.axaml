@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:EveOnline.Industry.ViewModels"
+             xmlns:helpers="clr-namespace:EveOnline.Industry.Helpers"
+             xmlns:asyncImageLoader="clr-namespace:AsyncImageLoader;assembly=AsyncImageLoader.Avalonia"
+             mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
+             x:Class="EveOnline.Industry.Views.InventoryView"
+             x:DataType="vm:InventoryViewModel">
+
+    <UserControl.Resources>
+        <helpers:BindingProxy x:Key="Proxy" Data="{Binding}"/>
+        <helpers:IskConverter x:Key="IskFmt"/>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="DataGridCell.right">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Row 0: Header bar -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,0,0,8">
+            <TextBlock Grid.Column="0"
+                       Text="Inventory"
+                       FontSize="24"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Margin="0,0,16,0"/>
+
+            <!-- Search -->
+            <TextBox Grid.Column="1"
+                     Watermark="Search assets..."
+                     Text="{Binding SearchText}"
+                     VerticalAlignment="Center"
+                     MaxWidth="300"
+                     HorizontalAlignment="Left"/>
+
+            <!-- Character filter -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" Margin="12,0">
+                <TextBlock Text="Character:"
+                           VerticalAlignment="Center"
+                           FontSize="12"
+                           Opacity="0.6"/>
+                <ComboBox ItemsSource="{Binding CharacterFilterOptions}"
+                          SelectedItem="{Binding SelectedCharacterFilter}"
+                          MinWidth="150"
+                          VerticalAlignment="Center"/>
+            </StackPanel>
+
+            <!-- Refresh button -->
+            <Button Grid.Column="3"
+                    Content="Refresh"
+                    Command="{Binding RefreshCommand}"
+                    VerticalAlignment="Center"
+                    Padding="12,6"/>
+        </Grid>
+
+        <!-- Row 1: Main content — left locations panel + right assets grid -->
+        <Grid Grid.Row="1" ColumnDefinitions="260,4,*">
+
+            <!-- Left: Location list -->
+            <Border Grid.Column="0"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                    CornerRadius="4">
+                <ListBox ItemsSource="{Binding LocationNodes}"
+                         SelectedItem="{Binding SelectedLocation}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:InventoryLocationNode">
+                            <Grid ColumnDefinitions="*,Auto" Margin="2,1">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="⬡"
+                                               FontSize="10"
+                                               Opacity="0.4"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !IsAllAssets}"/>
+                                    <TextBlock Text="{Binding Name}"
+                                               VerticalAlignment="Center"
+                                               TextWrapping="NoWrap"
+                                               TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                                <TextBlock Grid.Column="1"
+                                           Text="{Binding ItemCount}"
+                                           FontSize="10"
+                                           Opacity="0.5"
+                                           VerticalAlignment="Center"
+                                           Margin="4,0,0,0"
+                                           IsVisible="{Binding !IsAllAssets}"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+
+            <!-- Splitter -->
+            <GridSplitter Grid.Column="1"
+                          Width="4"
+                          HorizontalAlignment="Stretch"
+                          VerticalAlignment="Stretch"/>
+
+            <!-- Right: Assets DataGrid -->
+            <Grid Grid.Column="2">
+                <DataGrid x:CompileBindings="False"
+                          ItemsSource="{Binding Assets}"
+                          AutoGenerateColumns="False"
+                          IsReadOnly="True"
+                          CanUserReorderColumns="True"
+                          CanUserResizeColumns="True"
+                          CanUserSortColumns="True"
+                          GridLinesVisibility="Horizontal"
+                          BorderThickness="1"
+                          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                          helpers:DataGridAutoSizeBehavior.EnableAutoSize="True">
+                    <DataGrid.Columns>
+                        <!-- Icon -->
+                        <DataGridTemplateColumn Header="" Width="40" CanUserResize="False" CanUserSort="False">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Image Width="24" Height="24"
+                                           asyncImageLoader:ImageLoader.Source="{Binding IconUrl}"
+                                           VerticalAlignment="Center"
+                                           HorizontalAlignment="Center"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+
+                        <!-- Name -->
+                        <DataGridTextColumn Header="Item"
+                                            Binding="{Binding DisplayName}"
+                                            Width="240"/>
+
+                        <!-- Quantity -->
+                        <DataGridTextColumn Header="Qty"
+                                            Binding="{Binding Quantity, StringFormat={}{0:N0}}"
+                                            Width="80"
+                                            CellStyleClasses="right"/>
+
+                        <!-- Volume per unit -->
+                        <DataGridTextColumn Header="Vol/Unit (m³)"
+                                            Binding="{Binding Volume, Converter={StaticResource IskFmt}, ConverterParameter=m3}"
+                                            Width="100"
+                                            CellStyleClasses="right"/>
+
+                        <!-- Total volume -->
+                        <DataGridTextColumn Header="Total Vol (m³)"
+                                            Binding="{Binding TotalVolume, Converter={StaticResource IskFmt}, ConverterParameter=m3}"
+                                            Width="110"
+                                            CellStyleClasses="right"/>
+
+                        <!-- Flag -->
+                        <DataGridTextColumn Header="Location Flag"
+                                            Binding="{Binding LocationFlag}"
+                                            Width="120"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+
+                <!-- Loading overlay -->
+                <Border Background="#80000000"
+                        IsVisible="{Binding IsLoading}"
+                        CornerRadius="4">
+                    <StackPanel VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="8">
+                        <ProgressBar IsIndeterminate="True" Width="200"/>
+                        <TextBlock Text="{Binding StatusText}"
+                                   Foreground="White"
+                                   HorizontalAlignment="Center"
+                                   FontSize="12"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Empty state -->
+                <TextBlock Text="No assets found. Sync ESI data to load assets."
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Opacity="0.4"
+                           FontSize="14">
+                    <TextBlock.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!IsLoading"/>
+                            <Binding Path="!Assets.Count"/>
+                        </MultiBinding>
+                    </TextBlock.IsVisible>
+                </TextBlock>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

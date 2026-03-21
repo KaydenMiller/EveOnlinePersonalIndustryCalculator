@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Dapper;
 using EveOnline.Core.Ids;
@@ -5,6 +6,7 @@ using EveOnline.Industry.Domain.Aggregates.Market;
 using EveOnline.Industry.Domain.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using NodaTime;
 using NodaTime.Text;
 
@@ -20,15 +22,21 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     private readonly LocalDbContext _dbContext;
     private readonly string _readConnectionString;
+    private readonly ILogger<StructureMarketRepository> _logger;
 
-    public StructureMarketRepository(LocalDbContext dbContext, LocalDbConnectionString connectionString)
+    public StructureMarketRepository(LocalDbContext dbContext, LocalDbConnectionString connectionString, ILogger<StructureMarketRepository> logger)
     {
         _dbContext = dbContext;
         _readConnectionString = connectionString.Value;
+        _logger = logger;
     }
 
     public async Task<StructureMarket?> GetByStructureId(StructureId structureId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetByStructureId");
+        span?.SetTag("structure_id", structureId.Value);
+        _logger.LogDebug("Getting structure market for {StructureId}", structureId.Value);
+
         return await _dbContext.StructureMarkets
             .AsNoTracking()
             .Include(m => m.Items)
@@ -38,6 +46,9 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task<List<StructureMarket>> GetAll()
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetAll");
+        _logger.LogDebug("Getting all structure markets");
+
         return await _dbContext.StructureMarkets
             .AsNoTracking()
             .Include(m => m.Items)
@@ -47,6 +58,10 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task<bool> HasData(StructureId structureId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.HasData");
+        span?.SetTag("structure_id", structureId.Value);
+        _logger.LogDebug("Checking data existence for {StructureId}", structureId.Value);
+
         return await _dbContext.StructureMarkets
             .AsNoTracking()
             .AnyAsync(m => m.Id == structureId);
@@ -54,6 +69,9 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task<DateTimeOffset?> GetLatestSyncTimeAsync()
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetLatestSyncTimeAsync");
+        _logger.LogDebug("Getting latest sync time");
+
         var latest = await _dbContext.StructureMarkets
             .AsNoTracking()
             .OrderByDescending(m => m.SyncedAt)
@@ -82,6 +100,11 @@ public class StructureMarketRepository : IStructureMarketRepository
         IReadOnlyList<long>? excludedTypeIds = null,
         int maxResults = 500)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.CompareStructuresAsync");
+        span?.SetTag("source_structure_id", sourceStructureId);
+        span?.SetTag("dest_structure_id", destStructureId);
+        _logger.LogInformation("Comparing structures {SourceId} vs {DestId}", sourceStructureId, destStructureId);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
@@ -215,6 +238,10 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task<List<MarketItemSummaryDto>> GetItemSummariesAsync(StructureId structureId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetItemSummariesAsync");
+        span?.SetTag("structure_id", structureId.Value);
+        _logger.LogDebug("Getting item summaries for {StructureId}", structureId.Value);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
@@ -240,6 +267,11 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task<List<OrderDetailDto>> GetOrdersForTypeAsync(StructureId structureId, long typeId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetOrdersForTypeAsync");
+        span?.SetTag("structure_id", structureId.Value);
+        span?.SetTag("type_id", typeId);
+        _logger.LogDebug("Getting orders for type {TypeId} in {StructureId}", typeId, structureId.Value);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
@@ -261,6 +293,10 @@ public class StructureMarketRepository : IStructureMarketRepository
 
     public async Task ReplaceAsync(StructureMarket market, IProgress<(int completed, int total)>? progress = null)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.ReplaceAsync");
+        span?.SetTag("structure_id", market.Id.Value);
+        _logger.LogInformation("Replacing market data for {StructureId} with {ItemCount} items", market.Id.Value, market.Items.Count);
+
         var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
         await connection.OpenAsync();
 
@@ -375,6 +411,7 @@ public class StructureMarketRepository : IStructureMarketRepository
         }
 
         await transaction.CommitAsync();
+        _logger.LogInformation("Replaced market data for {StructureId}: {ItemCount} items persisted", market.Id.Value, market.Items.Count);
 
         // WAL checkpoint to prevent unbounded WAL growth after bulk write
         using var checkpointCmd = connection.CreateCommand();
@@ -387,6 +424,9 @@ public class StructureMarketRepository : IStructureMarketRepository
     /// </summary>
     public async Task<List<int>> GetUnknownTypeIdsAsync()
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.GetUnknownTypeIdsAsync");
+        _logger.LogDebug("Getting unknown type IDs");
+
         using var connection = new SqliteConnection(_readConnectionString);
         var results = await connection.QueryAsync<int>(
             "SELECT DISTINCT TypeId FROM market_items WHERE TypeName LIKE 'Unknown (%)'");
@@ -398,6 +438,9 @@ public class StructureMarketRepository : IStructureMarketRepository
     /// </summary>
     public async Task UpdateVolumeAsync(int typeId, double volume)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.UpdateVolumeAsync");
+        _logger.LogDebug("Updating volume for type {TypeId} to {Volume}", typeId, volume);
+
         var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "UPDATE market_items SET Volume = @volume WHERE TypeId = @typeId";
@@ -411,6 +454,9 @@ public class StructureMarketRepository : IStructureMarketRepository
     /// </summary>
     public async Task UpdateTypeInfoAsync(int typeId, string typeName, string categoryPath, double? volume)
     {
+        using var span = InfraObservability.Tracer.StartActivity("StructureMarketRepository.UpdateTypeInfoAsync");
+        _logger.LogDebug("Updating type info for type {TypeId}", typeId);
+
         var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = """

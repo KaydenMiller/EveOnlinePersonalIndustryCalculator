@@ -1,8 +1,10 @@
+using System.Diagnostics;
 using Dapper;
 using EveOnline.Industry.Domain.Aggregates.MarketHistory;
 using EveOnline.Industry.Domain.Repositories;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Industry.Infrastructure.Local.Persistance;
 
@@ -10,11 +12,13 @@ public class MarketHistoryRepository : IMarketHistoryRepository
 {
     private readonly LocalDbContext _dbContext;
     private readonly string _readConnectionString;
+    private readonly ILogger<MarketHistoryRepository> _logger;
 
-    public MarketHistoryRepository(LocalDbContext dbContext, LocalDbConnectionString connectionString)
+    public MarketHistoryRepository(LocalDbContext dbContext, LocalDbConnectionString connectionString, ILogger<MarketHistoryRepository> logger)
     {
         _dbContext = dbContext;
         _readConnectionString = connectionString.Value;
+        _logger = logger;
     }
 
     /// <summary>
@@ -23,6 +27,11 @@ public class MarketHistoryRepository : IMarketHistoryRepository
     /// </summary>
     public async Task UpsertHistoryAsync(long regionId, long typeId, IEnumerable<MarketHistoryEntry> entries)
     {
+        using var span = InfraObservability.Tracer.StartActivity("MarketHistoryRepository.UpsertHistoryAsync");
+        span?.SetTag("region_id", regionId);
+        span?.SetTag("type_id", typeId);
+        _logger.LogDebug("Upserting history for region {RegionId} type {TypeId}", regionId, typeId);
+
         var connection = (SqliteConnection)_dbContext.Database.GetDbConnection();
         await connection.OpenAsync();
 
@@ -78,6 +87,11 @@ public class MarketHistoryRepository : IMarketHistoryRepository
     /// </summary>
     public async Task<DateTimeOffset?> GetLatestFetchTimeAsync(long regionId, long typeId)
     {
+        using var span = InfraObservability.Tracer.StartActivity("MarketHistoryRepository.GetLatestFetchTimeAsync");
+        span?.SetTag("region_id", regionId);
+        span?.SetTag("type_id", typeId);
+        _logger.LogDebug("Getting latest fetch time for region {RegionId} type {TypeId}", regionId, typeId);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
@@ -97,6 +111,11 @@ public class MarketHistoryRepository : IMarketHistoryRepository
         long regionId, IReadOnlyList<long> typeIds, int days = 30)
     {
         if (typeIds.Count == 0) return new();
+
+        using var span = InfraObservability.Tracer.StartActivity("MarketHistoryRepository.GetAverageDailyVolumeAsync");
+        span?.SetTag("region_id", regionId);
+        span?.SetTag("type_count", typeIds.Count);
+        _logger.LogDebug("Getting average daily volume for {TypeCount} types in region {RegionId}", typeIds.Count, regionId);
 
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
@@ -138,6 +157,11 @@ public class MarketHistoryRepository : IMarketHistoryRepository
     {
         if (typeIds.Count == 0) return [];
 
+        using var span = InfraObservability.Tracer.StartActivity("MarketHistoryRepository.GetStaleTypeIdsAsync");
+        span?.SetTag("region_id", regionId);
+        span?.SetTag("type_count", typeIds.Count);
+        _logger.LogDebug("Checking stale types for {TypeCount} types in region {RegionId}", typeIds.Count, regionId);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);
@@ -177,6 +201,12 @@ public class MarketHistoryRepository : IMarketHistoryRepository
     /// </summary>
     public async Task<List<MarketHistoryEntry>> GetHistoryForTypeAsync(long regionId, long typeId, int days = 90)
     {
+        using var span = InfraObservability.Tracer.StartActivity("MarketHistoryRepository.GetHistoryForTypeAsync");
+        span?.SetTag("region_id", regionId);
+        span?.SetTag("type_id", typeId);
+        span?.SetTag("days", days);
+        _logger.LogDebug("Getting history for type {TypeId} in region {RegionId} over {Days} days", typeId, regionId, days);
+
         using var connection = new SqliteConnection(_readConnectionString);
         await connection.OpenAsync();
         SqlitePragmas.ApplyLocalDbPragmas(connection);

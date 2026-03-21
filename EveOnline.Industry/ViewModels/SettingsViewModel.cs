@@ -10,8 +10,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +29,7 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly CharacterId? _characterId;
     private readonly SdeUpdateService? _sdeUpdateService;
     private readonly EveOnlineDbContext? _sdeDb;
-    private readonly StructureMarketRepository? _marketRepository;
+    private readonly IStructureMarketRepository? _marketRepository;
     private CancellationTokenSource? _sdeCts;
     private string? _pendingRemoteMd5;
 
@@ -103,6 +103,28 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string _salesTaxText = "3.6";
 
+    // OpenTelemetry settings
+    [ObservableProperty]
+    private bool _otlpTelemetryEnabled;
+
+    [ObservableProperty]
+    private string _otlpGrpcEndpoint = "";
+
+    [ObservableProperty]
+    private string _otlpHttpEndpoint = "";
+
+    [ObservableProperty]
+    private bool _otlpExportTraces;
+
+    [ObservableProperty]
+    private bool _otlpExportMetrics;
+
+    [ObservableProperty]
+    private bool _otlpExportLogs;
+
+    [ObservableProperty]
+    private string? _otlpStatusMessage;
+
     // Repair volumes (DEBUG only)
     [ObservableProperty]
     private string? _repairStatusMessage;
@@ -132,7 +154,7 @@ public partial class SettingsViewModel : ViewModelBase
     public static IReadOnlyList<PriceCompareType> PriceCompareTypes { get; } =
         [PriceCompareType.LowestSell, PriceCompareType.HighestSell, PriceCompareType.LowestBuy, PriceCompareType.HighestBuy];
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, StructureMarketRepository? marketRepository = null)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, IStructureMarketRepository? marketRepository = null)
     {
         _structureSettings = structureSettings;
         _themeService = themeService;
@@ -147,10 +169,19 @@ public partial class SettingsViewModel : ViewModelBase
         _selectedColorPalette = preferencesService.Preferences.NegativeColorPalette;
         _brokerFeeText = preferencesService.Preferences.DefaultBrokerFeePercent.ToString(CultureInfo.InvariantCulture);
         _salesTaxText = preferencesService.Preferences.DefaultSalesTaxPercent.ToString(CultureInfo.InvariantCulture);
+
+        var otlp = preferencesService.Preferences.Otlp;
+        _otlpTelemetryEnabled = otlp.TelemetryEnabled;
+        _otlpGrpcEndpoint = otlp.GrpcEndpoint ?? "";
+        _otlpHttpEndpoint = otlp.HttpEndpoint ?? "";
+        _otlpExportTraces = otlp.ExportTraces;
+        _otlpExportMetrics = otlp.ExportMetrics;
+        _otlpExportLogs = otlp.ExportLogs;
+
         LoadExcludedItems();
     }
 
-    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, StructureMarketRepository? marketRepository = null)
+    public SettingsViewModel(StructureSettingsService structureSettings, ThemeService themeService, UserPreferencesService preferencesService, EsiClient esi, CharacterId characterId, SdeUpdateService? sdeUpdateService = null, EveOnlineDbContext? sdeDb = null, IStructureMarketRepository? marketRepository = null)
         : this(structureSettings, themeService, preferencesService, sdeUpdateService, sdeDb, marketRepository)
     {
         _esi = esi;
@@ -456,6 +487,27 @@ public partial class SettingsViewModel : ViewModelBase
             _preferencesService.Preferences.DefaultSalesTaxPercent = pct;
             _preferencesService.Save();
         }
+    }
+
+    // OpenTelemetry settings
+    partial void OnOtlpTelemetryEnabledChanged(bool value) => SaveOtlpSettings();
+    partial void OnOtlpGrpcEndpointChanged(string value) => SaveOtlpSettings();
+    partial void OnOtlpHttpEndpointChanged(string value) => SaveOtlpSettings();
+    partial void OnOtlpExportTracesChanged(bool value) => SaveOtlpSettings();
+    partial void OnOtlpExportMetricsChanged(bool value) => SaveOtlpSettings();
+    partial void OnOtlpExportLogsChanged(bool value) => SaveOtlpSettings();
+
+    private void SaveOtlpSettings()
+    {
+        var otlp = _preferencesService.Preferences.Otlp;
+        otlp.TelemetryEnabled = OtlpTelemetryEnabled;
+        otlp.GrpcEndpoint = string.IsNullOrWhiteSpace(OtlpGrpcEndpoint) ? null : OtlpGrpcEndpoint.Trim();
+        otlp.HttpEndpoint = string.IsNullOrWhiteSpace(OtlpHttpEndpoint) ? null : OtlpHttpEndpoint.Trim();
+        otlp.ExportTraces = OtlpExportTraces;
+        otlp.ExportMetrics = OtlpExportMetrics;
+        otlp.ExportLogs = OtlpExportLogs;
+        _preferencesService.Save();
+        OtlpStatusMessage = "Restart required to apply changes.";
     }
 
     // Repair volumes (DEBUG only)

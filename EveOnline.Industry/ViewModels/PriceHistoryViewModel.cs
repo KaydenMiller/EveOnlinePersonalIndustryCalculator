@@ -9,8 +9,8 @@ using CommunityToolkit.Mvvm.Input;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Domain.Aggregates.MarketHistory;
+using EveOnline.Industry.Domain.Repositories;
 using EveOnline.Industry.Helpers;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
 using LiveChartsCore;
@@ -26,8 +26,8 @@ namespace EveOnline.Industry.ViewModels;
 public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
 {
     private readonly StructureSettingsService _structureSettings;
-    private readonly MarketHistoryRepository _marketHistoryRepository;
-    private readonly StructureMarketRepository? _marketRepository;
+    private readonly IMarketHistoryRepository _marketHistoryRepository;
+    private readonly IStructureMarketRepository? _marketRepository;
     private readonly UserPreferencesService? _preferencesService;
     private readonly EsiClient? _esi;
     private readonly EveOnlineDbContext? _sdeDb;
@@ -178,8 +178,8 @@ public partial class PriceHistoryViewModel : ViewModelBase, IStatusProvider
 
     public PriceHistoryViewModel(
         StructureSettingsService structureSettings,
-        MarketHistoryRepository marketHistoryRepository,
-        StructureMarketRepository? marketRepository = null,
+        IMarketHistoryRepository marketHistoryRepository,
+        IStructureMarketRepository? marketRepository = null,
         UserPreferencesService? preferencesService = null,
         EsiClient? esi = null,
         EveOnlineDbContext? sdeDb = null)

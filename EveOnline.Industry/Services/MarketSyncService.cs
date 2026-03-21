@@ -7,7 +7,8 @@ using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Esi.Client.Endpoints.Market.Models;
 using EveOnline.Industry.Domain.Aggregates.Market;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
+using EveOnline.Industry.Domain.Repositories;
+using EveOnline.Industry.Observability;
 using EveOnline.Industry.StaticData.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,7 @@ public sealed class MarketSyncService
     private readonly EsiClient _esi;
     private readonly StructureSettingsService _structureSettings;
     private readonly EveOnlineDbContext _sdeDb;
-    private readonly StructureMarketRepository _repository;
+    private readonly IStructureMarketRepository _repository;
     private readonly ILogger<MarketSyncService> _logger;
 
     /// <summary>
@@ -44,7 +45,7 @@ public sealed class MarketSyncService
         EsiClient esi,
         StructureSettingsService structureSettings,
         EveOnlineDbContext sdeDb,
-        StructureMarketRepository repository,
+        IStructureMarketRepository repository,
         ILogger<MarketSyncService> logger)
     {
         _esi = esi;
@@ -60,6 +61,8 @@ public sealed class MarketSyncService
     /// </summary>
     public async Task ResolveUnknownTypesAsync()
     {
+        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.ResolveUnknownTypesAsync");
+
         var unknownTypeIds = await Task.Run(() => _repository.GetUnknownTypeIdsAsync());
 
         if (unknownTypeIds.Count == 0) return;
@@ -108,6 +111,8 @@ public sealed class MarketSyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.SyncAllAsync");
+
         var structures = _structureSettings.Structures.ToList();
 
         if (structures.Count == 0)
@@ -117,6 +122,7 @@ public sealed class MarketSyncService
         }
 
         _logger.LogInformation("Starting market sync for {Count} structure(s)", structures.Count);
+        AppObservability.SyncOperationsCounter.Add(1);
 
         // Preload SDE lookup data
         progress?.Report((0, "Loading SDE data..."));
@@ -292,6 +298,8 @@ public sealed class MarketSyncService
             }
             catch (Exception ex)
             {
+                span?.RecordError(ex);
+                AppObservability.SyncErrorsCounter.Add(1);
                 _logger.LogError(ex, "Failed to sync market data for {StructureName}", structure.Name);
             }
 
@@ -309,6 +317,10 @@ public sealed class MarketSyncService
         Action<int> onPageCompleted,
         CancellationToken cancellationToken)
     {
+        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.FetchAllOrdersForStructureAsync");
+        span?.SetTag("structure.name", structure.Name);
+        span?.SetTag("total_pages", totalPages);
+
         if (structure.LocationType == MarketLocationType.NpcStation)
         {
             return await FetchAllRegionOrdersForStationAsync(structure, totalPages, onPageCompleted, cancellationToken);

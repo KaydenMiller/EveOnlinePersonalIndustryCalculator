@@ -10,10 +10,10 @@ using EveOnline.Core.Ids;
 using EveOnline.Esi.Client;
 using EveOnline.Industry.Authentication;
 using EveOnline.Industry.Domain.Repositories;
-using EveOnline.Industry.Infrastructure.Local.Persistance;
 using EveOnline.Industry.Services;
 using EveOnline.Industry.StaticData.Infrastructure;
-using Serilog;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace EveOnline.Industry.ViewModels;
 
@@ -74,18 +74,22 @@ public partial class MainViewModel : ViewModelBase
     private readonly EveOnlineDbContext _sdeDb;
     private readonly UserPreferencesService? _preferencesService;
     private readonly MarketSyncService? _marketSyncService;
-    private readonly StructureMarketRepository? _marketRepository;
+    private readonly IStructureMarketRepository? _marketRepository;
     private readonly SdeUpdateService? _sdeUpdateService;
     private readonly HaulingRateService? _haulingRateService;
     private readonly ClipboardService? _clipboardService;
-    private readonly MarketHistoryRepository? _marketHistoryRepository;
+    private readonly IMarketHistoryRepository? _marketHistoryRepository;
     private readonly IBlueprintRepository? _blueprintRepository;
     private readonly BlueprintBuildService? _blueprintBuildService;
     private readonly IndustrySyncService? _industrySyncService;
+    private readonly AssetSyncService? _assetSyncService;
+    private readonly IAssetRepository? _assetRepository;
     private readonly IIndustryJobRepository? _industryJobRepository;
     private readonly ISkillRepository? _skillRepository;
     private readonly ProductionChainBuildService? _productionChainService;
     private readonly ITokenProvider? _tokenProvider;
+    private readonly ILogger<MainViewModel> _logger = NullLogger<MainViewModel>.Instance;
+    private readonly ILoggerFactory? _loggerFactory;
     private readonly List<NavigationItem> _allNavigationItems = new();
     private CharacterId? _authenticatedCharacterId;
     private DateTimeOffset? _lastSyncedAt;
@@ -123,19 +127,23 @@ public partial class MainViewModel : ViewModelBase
         ThemeService themeService,
         UserPreferencesService preferencesService,
         MarketSyncService marketSyncService,
-        StructureMarketRepository marketRepository,
+        IStructureMarketRepository marketRepository,
         SdeUpdateService sdeUpdateService,
         HaulingRateService haulingRateService,
         ClipboardService clipboardService,
         WatchlistService watchlistService,
-        MarketHistoryRepository marketHistoryRepository,
+        IMarketHistoryRepository marketHistoryRepository,
         IBlueprintRepository blueprintRepository,
         BlueprintBuildService blueprintBuildService,
         IndustrySyncService industrySyncService,
+        AssetSyncService assetSyncService,
+        IAssetRepository assetRepository,
         IIndustryJobRepository industryJobRepository,
         ProductionChainBuildService productionChainService,
         ITokenProvider tokenProvider,
-        ISkillRepository skillRepository)
+        ISkillRepository skillRepository,
+        ILogger<MainViewModel> logger,
+        ILoggerFactory loggerFactory)
     {
         _esi = esi;
         _authentication = authentication;
@@ -152,10 +160,14 @@ public partial class MainViewModel : ViewModelBase
         _blueprintRepository = blueprintRepository;
         _blueprintBuildService = blueprintBuildService;
         _industrySyncService = industrySyncService;
+        _assetSyncService = assetSyncService;
+        _assetRepository = assetRepository;
         _industryJobRepository = industryJobRepository;
         _productionChainService = productionChainService;
         _tokenProvider = tokenProvider;
         _skillRepository = skillRepository;
+        _logger = logger;
+        _loggerFactory = loggerFactory;
         WatchlistService = watchlistService;
         InitializeNavigation();
         _ = TryRestoreSessionAndResolve();
@@ -353,7 +365,7 @@ public partial class MainViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to restore session");
+            _logger.LogError(ex, "Failed to restore session");
             StatusMessage = "Ready";
         }
     }
@@ -398,7 +410,8 @@ public partial class MainViewModel : ViewModelBase
             Category = "Industry",
             CacheInstance = true,
             Factory = () => _blueprintRepository is not null && _blueprintBuildService is not null
-                ? new BlueprintLibraryViewModel(_blueprintRepository, _blueprintBuildService, _structureSettings, _marketRepository, _industryJobRepository)
+                ? new BlueprintLibraryViewModel(_blueprintRepository, _blueprintBuildService, _structureSettings, _marketRepository, _industryJobRepository,
+                    _assetRepository, Characters.Select(c => c.CharacterId), _loggerFactory?.CreateLogger<BlueprintLibraryViewModel>())
                 : new BlueprintLibraryViewModel()
         });
 
@@ -422,6 +435,17 @@ public partial class MainViewModel : ViewModelBase
                 ? new IndustryJobsViewModel(_industryJobRepository, _industrySyncService,
                     Characters.Select(c => (c.CharacterId, c.Name)))
                 : new IndustryJobsViewModel()
+        });
+
+        _allNavigationItems.Add(new NavigationItem
+        {
+            Label = "Inventory",
+            Category = "Industry",
+            RequiresAuthentication = true,
+            CacheInstance = true,
+            Factory = () => _assetRepository is not null
+                ? new InventoryViewModel(_assetRepository, Characters.Select(c => (c.CharacterId, c.Name)))
+                : new InventoryViewModel()
         });
 
         // --- Market ---
@@ -460,7 +484,7 @@ public partial class MainViewModel : ViewModelBase
             Category = "Market",
             RequiresAuthentication = true,
             Factory = () => _preferencesService is not null && _marketRepository is not null
-                ? new TradeAdvisorViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketHistoryRepository, _esi, _clipboardService, WatchlistService)
+                ? new TradeAdvisorViewModel(_structureSettings, _preferencesService, _marketRepository, _haulingRateService, _marketHistoryRepository, _esi, _clipboardService, WatchlistService, _loggerFactory?.CreateLogger<TradeAdvisorViewModel>())
                 : new TradeAdvisorViewModel(_structureSettings, new UserPreferencesService(), _marketRepository!)
         });
 
@@ -734,6 +758,13 @@ public partial class MainViewModel : ViewModelBase
             {
                 var charIds = Characters.Select(c => c.CharacterId).ToList();
                 await _industrySyncService.SyncAllCharactersAsync(charIds, syncProgress);
+            }
+
+            // Sync character assets
+            if (_assetSyncService is not null && Characters.Count > 0)
+            {
+                var charIds = Characters.Select(c => c.CharacterId).ToList();
+                await _assetSyncService.SyncAllCharactersAsync(charIds, syncProgress);
             }
 
             _lastSyncedAt = DateTimeOffset.UtcNow;

@@ -432,6 +432,96 @@
                 </ScrollViewer>
             </TabItem>
 
+            <!-- Telemetry Tab -->
+            <TabItem Header="Telemetry">
+                <ScrollViewer>
+                    <StackPanel Spacing="24" MaxWidth="600" HorizontalAlignment="Left" Margin="0,12,0,0">
+
+                        <!-- Overview -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="OPENTELEMETRY COLLECTOR"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Opacity="0.5"
+                                       LetterSpacing="1"/>
+
+                            <TextBlock FontSize="12"
+                                       Opacity="0.7"
+                                       TextWrapping="Wrap">
+                                Traces and metrics are always written to local files in the EPIC log directory.
+                                Configure an endpoint below to additionally export to an OpenTelemetry collector
+                                (e.g. Grafana Alloy, OpenTelemetry Collector, Jaeger). Changes take effect after restart.
+                            </TextBlock>
+
+                            <CheckBox Content="Enable OTLP export to collector"
+                                      IsChecked="{Binding OtlpTelemetryEnabled}"/>
+                        </StackPanel>
+
+                        <!-- Endpoints -->
+                        <StackPanel Spacing="12" IsEnabled="{Binding OtlpTelemetryEnabled}">
+                            <TextBlock Text="ENDPOINTS"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Opacity="0.5"
+                                       LetterSpacing="1"/>
+
+                            <TextBlock FontSize="12"
+                                       Opacity="0.7"
+                                       TextWrapping="Wrap">
+                                Provide a gRPC endpoint, an HTTP/protobuf endpoint, or both.
+                                Leave blank if not using that protocol.
+                            </TextBlock>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="gRPC Endpoint" FontSize="11" Opacity="0.6"/>
+                                <TextBox Text="{Binding OtlpGrpcEndpoint, Mode=TwoWay}"
+                                         Watermark="http://localhost:4317"
+                                         MaxWidth="400"
+                                         HorizontalAlignment="Left"/>
+                                <TextBlock Text="Standard OTLP gRPC port. Overrides the OTEL_EXPORTER_OTLP_ENDPOINT environment variable."
+                                           FontSize="11"
+                                           Opacity="0.45"
+                                           TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="HTTP/Protobuf Endpoint" FontSize="11" Opacity="0.6"/>
+                                <TextBox Text="{Binding OtlpHttpEndpoint, Mode=TwoWay}"
+                                         Watermark="http://localhost:4318"
+                                         MaxWidth="400"
+                                         HorizontalAlignment="Left"/>
+                                <TextBlock Text="Standard OTLP HTTP/protobuf port."
+                                           FontSize="11"
+                                           Opacity="0.45"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- Export options -->
+                        <StackPanel Spacing="12" IsEnabled="{Binding OtlpTelemetryEnabled}">
+                            <TextBlock Text="EXPORT OPTIONS"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Opacity="0.5"
+                                       LetterSpacing="1"/>
+
+                            <CheckBox Content="Export traces"
+                                      IsChecked="{Binding OtlpExportTraces}"/>
+                            <CheckBox Content="Export metrics"
+                                      IsChecked="{Binding OtlpExportMetrics}"/>
+                            <CheckBox Content="Export logs"
+                                      IsChecked="{Binding OtlpExportLogs}"/>
+                        </StackPanel>
+
+                        <!-- Status / restart notice -->
+                        <TextBlock Text="{Binding OtlpStatusMessage}"
+                                   IsVisible="{Binding OtlpStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                   FontSize="12"
+                                   Foreground="Orange"/>
+
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
         </TabControl>
     </Grid>
 </UserControl>

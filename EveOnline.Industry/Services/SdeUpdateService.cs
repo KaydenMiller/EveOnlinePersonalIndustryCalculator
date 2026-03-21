@@ -13,6 +13,8 @@ using Microsoft.Extensions.Logging;
 
 namespace EveOnline.Industry.Services;
 
+public record SdeDatabasePath(string Value);
+
 public record SdeUpdateCheckResult(bool IsUpdateAvailable, string RemoteMd5);
 
 public class SdeUpdateService
@@ -32,13 +34,13 @@ public class SdeUpdateService
         IHttpClientFactory httpClientFactory,
         EveOnlineDbContext sdeContext,
         ILogger<SdeUpdateService> logger,
-        string sdePath)
+        SdeDatabasePath sdePath)
     {
         _preferences = preferences;
         _httpClientFactory = httpClientFactory;
         _sdeContext = sdeContext;
         _logger = logger;
-        _sdePath = sdePath;
+        _sdePath = sdePath.Value;
     }
 
     public async Task<SdeUpdateCheckResult> CheckForUpdateAsync(CancellationToken ct = default)

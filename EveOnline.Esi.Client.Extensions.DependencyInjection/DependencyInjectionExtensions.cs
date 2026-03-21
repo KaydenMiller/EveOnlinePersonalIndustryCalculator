@@ -1,3 +1,4 @@
+using EveOnline.Esi.Client.Endpoints.Assets;
 using EveOnline.Esi.Client.Endpoints.Industry;
 using EveOnline.Esi.Client.Endpoints.Market;
 using EveOnline.Esi.Client.Endpoints.Search;
@@ -62,6 +63,7 @@ public static class DependencyInjectionExtensions
             .AddHttpMessageHandler<BearerTokenHttpClientMiddleware>()
             .AddEsiResilience();
 
+        services.AddTransient<AssetClient>();
         services.AddTransient<IndustryClient>();
         services.AddTransient<MarketClient>();
         services.AddTransient<SearchClient>();
