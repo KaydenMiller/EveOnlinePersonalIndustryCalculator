@@ -39,7 +39,14 @@
       "Bash(cd \"D:\\\\workspaces\\\\eve-online\\\\EveOnline.Industry\" && dotnet add EveOnline.Industry/EveOnline.Industry.csproj package OpenTelemetry.SemanticConventions --version 1.11.2 2>&1 | tail -2 && dotnet build EveOnline.Industry/EveOnline.Industry.csproj --no-incremental -v quiet 2>&1 | grep \"AddService\" | head -3)",
       "Bash(find \"D:\\\\workspaces\\\\home-lab\" -type f \\\\\\( -name \"*otel*\" -o -name \"*opentelemetry*\" -o -name \"*collector*\" -o -name \"docker-compose*\" -o -name \"*grafana*\" -o -name \"*loki*\" \\\\\\) 2>/dev/null | head -50)",
       "Bash(find \"D:\\\\workspaces\\\\home-lab\" -type f ! -path \"*\\\\.git*\" ! -path \"*\\\\.idea*\" ! -path \"*.tgz\" -exec file {} \\\\; 2>/dev/null | grep -v \"directory\")",
-      "Bash(find \"D:/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry\" -name \"appsettings*.json\" | xargs cat -n 2>/dev/null)"
+      "Bash(find \"D:/workspaces/eve-online/EveOnline.Industry/EveOnline.Industry\" -name \"appsettings*.json\" | xargs cat -n 2>/dev/null)",
+      "Read(//d/workspaces/kayden/**)",
+      "Read(//mnt/d/workspaces/kayden/**)",
+      "Read(//c/Users/**)",
+      "Bash(kubectl get:*)",
+      "Bash(kubectl logs:*)",
+      "Bash(helm upgrade:*)",
+      "Bash(kubectl rollout:*)"
     ]
   }
 }

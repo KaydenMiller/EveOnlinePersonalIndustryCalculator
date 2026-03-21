@@ -4,7 +4,6 @@ using EveOnline.Industry.Services;
 using Microsoft.Extensions.Configuration;
 using Serilog;
 using Serilog.Settings.Configuration;
-using Serilog.Sinks.OpenTelemetry;
 
 namespace EveOnline.Industry.Observability;
 
@@ -34,29 +33,32 @@ public static class ObservabilityBootstrapper
 
         var telemetry = config.GetSection("Telemetry").Get<TelemetrySettings>() ?? new TelemetrySettings();
 
-        // Configure traces and metrics via the OTel SDK
-        OtlpExporterConfig.TryConfigureOtlp(
+        // Emit console diagnostics before Serilog is ready so we can see what was loaded from preferences.
+        var otlp = prefsService.Preferences.Otlp;
+        Console.WriteLine($"[EPIC] OTLP enabled={otlp.TelemetryEnabled} grpc={otlp.GrpcEndpoint ?? "(null)"} http={otlp.HttpEndpoint ?? "(null)"}");
+
+        // Configure traces and metrics via the OTel SDK; also returns the resolved log sink action
+        // using the same priority chain: user prefs > OTEL_EXPORTER_OTLP_ENDPOINT env var > appsettings.
+        var otlpLogSinkAction = OtlpExporterConfig.TryConfigureOtlp(
             out var otlpConfigError,
-            prefsService.Preferences.Otlp,
+            otlp,
             telemetry.OpenTelemetry,
             appVersion);
+
+        Console.WriteLine($"[EPIC] OTLP log sink resolved: {(otlpLogSinkAction is not null ? "YES" : "NO (file-only)")}");
 
         var mainLogConfig = new LoggerConfiguration()
             .ReadFrom.Configuration(config)
             .Enrich.With(userContextEnricher);
 
-        // Read the OTLP gRPC endpoint directly from config and wire up the log sink.
-        // Same endpoint used by OtlpExporterConfig for traces/metrics — single source of truth.
-        var grpcLogEndpoint = config["Telemetry:OpenTelemetry:GrpcEndpoint"];
-        if (!string.IsNullOrWhiteSpace(grpcLogEndpoint))
-            mainLogConfig.WriteTo.OpenTelemetry(endpoint: grpcLogEndpoint, protocol: OtlpProtocol.Grpc);
+        otlpLogSinkAction?.Invoke(mainLogConfig.WriteTo);
 
         Log.Logger = mainLogConfig.CreateLogger();
 
         if (otlpConfigError is not null)
             Log.Warning(otlpConfigError, "Failed to configure OTLP export. Falling back to file-only export");
-        else if (!string.IsNullOrWhiteSpace(grpcLogEndpoint))
-            Log.Information("OTLP export active (logs via Serilog.Sinks.OpenTelemetry, traces/metrics via OTel SDK)");
+        else if (otlpLogSinkAction is not null)
+            Log.Information("EPIC startup — OTLP log export active, sending to collector");
 
         var traceLogger = new LoggerConfiguration()
             .ReadFrom.Configuration(config, new ConfigurationReaderOptions { SectionName = "SerilogTraces" })

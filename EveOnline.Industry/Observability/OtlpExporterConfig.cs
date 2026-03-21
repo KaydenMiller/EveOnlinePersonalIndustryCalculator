@@ -131,7 +131,7 @@ public static class OtlpExporterConfig
 
             return writeTo => writeTo.OpenTelemetry(options =>
             {
-                options.Endpoint = logsEndpoint + "/v1/logs";
+                options.Endpoint = logsEndpoint;
                 options.Protocol = serilogProtocol;
                 options.ResourceAttributes = new Dictionary<string, object>
                 {
