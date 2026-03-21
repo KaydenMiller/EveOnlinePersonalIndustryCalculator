@@ -46,7 +46,8 @@
       "Bash(kubectl get:*)",
       "Bash(kubectl logs:*)",
       "Bash(helm upgrade:*)",
-      "Bash(kubectl rollout:*)"
+      "Bash(kubectl rollout:*)",
+      "Bash(git -C \"D:/workspaces/eve-online/EveOnline.Industry\" status 2>&1)"
     ]
   }
 }

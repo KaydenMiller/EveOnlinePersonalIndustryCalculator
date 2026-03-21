@@ -4,6 +4,11 @@ obj/
 riderModule.iml
 /_ReSharper.Caches/
 
+# SQLite runtime databases (localdata.db, esicache.db). SDE is .sqlite so this is safe.
+*.db
+*.db-shm
+*.db-wal
+
 
 
 
