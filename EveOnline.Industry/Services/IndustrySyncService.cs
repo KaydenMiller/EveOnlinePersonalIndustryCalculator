@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -50,7 +51,7 @@ public class IndustrySyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncAllCharactersAsync");
+        using var span = AppObservability.Tracer.StartActivity("industry.sync_all", ActivityKind.Internal);
 
         var chars = characterIds.ToList();
         if (chars.Count == 0)
@@ -145,7 +146,7 @@ public class IndustrySyncService
         Dictionary<int, string>? typeNames = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterJobsAsync");
+        using var span = AppObservability.Tracer.StartActivity("industry.sync_character_jobs", ActivityKind.Internal);
         span?.SetTag("character.id", characterId.Value);
 
         _logger.LogDebug("Fetching industry jobs from ESI for character {CharacterId}", characterId);
@@ -205,7 +206,7 @@ public class IndustrySyncService
         Dictionary<int, string>? typeNames = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterBlueprintsAsync");
+        using var span = AppObservability.Tracer.StartActivity("industry.sync_character_blueprints", ActivityKind.Internal);
         span?.SetTag("character.id", characterId.Value);
 
         _logger.LogDebug("Fetching blueprints from ESI for character {CharacterId}", characterId);
@@ -246,7 +247,7 @@ public class IndustrySyncService
         Dictionary<int, (int GroupId, string GroupName)>? skillGroups = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("IndustrySyncService.SyncCharacterSkillsAsync");
+        using var span = AppObservability.Tracer.StartActivity("industry.sync_character_skills", ActivityKind.Internal);
         span?.SetTag("character.id", characterId.Value);
 
         _logger.LogDebug("Fetching skills from ESI for character {CharacterId}", characterId);

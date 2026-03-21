@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using EveOnline.Core.Ids;
@@ -44,7 +45,7 @@ public class AuthenticationService
     /// </summary>
     public async Task<List<AuthenticationResult>> TryRestoreAllSessions(CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("AuthenticationService.TryRestoreAllSessions");
+        using var span = AppObservability.Tracer.StartActivity("auth.restore_sessions", ActivityKind.Internal);
 
         var results = new List<AuthenticationResult>();
         var characters = await _characterRepository.GetCharacters();
@@ -102,7 +103,7 @@ public class AuthenticationService
 
     public async Task<AuthenticationResult?> Authenticate(CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("AuthenticationService.Authenticate");
+        using var span = AppObservability.Tracer.StartActivity("auth.authenticate", ActivityKind.Internal);
 
         using var auth = new AuthorizationServer(_browserLauncher, _authOptions.ClientId, _authOptions.Scopes);
         var tokenResponse = await auth.Authorize(cancellationToken);

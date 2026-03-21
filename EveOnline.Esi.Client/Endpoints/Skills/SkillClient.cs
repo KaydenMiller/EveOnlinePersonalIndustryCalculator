@@ -1,4 +1,5 @@
-﻿using EveOnline.Esi.Client.Endpoints.Skills.Models;
+﻿using System.Diagnostics;
+using EveOnline.Esi.Client.Endpoints.Skills.Models;
 using EveOnline.Core.Ids;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -23,7 +24,11 @@ public class SkillClient : EsiClientBase
     /// <param name="characterId"></param>
     public async Task<GetCharacterSkillsResponse> GetCharacterSkills(CharacterId characterId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_skills", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-skills";

@@ -92,7 +92,10 @@ public static class OtlpExporterConfig
                 : baseEndpoint;
 
             void ConfigureResource(ResourceBuilder r) =>
-                r.AddService(serviceName: "EPIC", serviceVersion: appVersion);
+                r.AddService(
+                    serviceName: "EPIC",
+                    serviceVersion: appVersion,
+                    serviceInstanceId: AppObservability.SessionId);
 
             if (exportTraces)
             {
@@ -136,7 +139,8 @@ public static class OtlpExporterConfig
                 options.ResourceAttributes = new Dictionary<string, object>
                 {
                     ["service.name"] = "EPIC",
-                    ["service.version"] = appVersion ?? "unknown"
+                    ["service.version"] = appVersion ?? "unknown",
+                    ["service.instance.id"] = AppObservability.SessionId
                 };
             });
         }

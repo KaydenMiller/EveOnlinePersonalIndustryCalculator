@@ -1,5 +1,7 @@
 ﻿# Logging Standards
 
+AGENTS please read this file and the `AGENT_LoggingMetricsTraces.md` file in the same directory. It contains best practices and other related information for this project.
+
 ## Goal
 
 I would like to talk about how to read telemetry data as well as how to create it. Including some best practices. I would like to show a system that actually has telemetry configured so that people can see what it can be used for. In much of my thoughts I will use payroll systems as an example as it is something that I have done before.

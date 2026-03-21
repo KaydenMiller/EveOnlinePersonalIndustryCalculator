@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Reflection;
@@ -13,6 +14,7 @@ public static class AppObservability
     private static readonly Assembly Assembly = Assembly.GetExecutingAssembly();
     public static readonly string ApplicationName = Assembly.GetName().Name ?? "EveOnline.Industry";
     private static readonly string ApplicationVersion = Assembly.GetName().Version?.ToString() ?? "unknown";
+    public static readonly string SessionId = Guid.NewGuid().ToString();
 
     public static readonly ActivitySource Tracer = new(ApplicationName, ApplicationVersion);
     public static readonly Meter AppMeter = new(ApplicationName, ApplicationVersion);

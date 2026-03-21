@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using EveOnline.Core.Ids;
 using EveOnline.Esi.Client.Endpoints.Assets.Models;
 using Flurl.Http;
@@ -24,7 +25,12 @@ public class AssetClient : EsiClientBase
         int page = 1,
         CancellationToken cancellationToken = default)
     {
-        using var span = Observability.Tracer.StartActivity("AssetClient.GetCharacterAssetsAsync")
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value,
+            ["Page"] = page
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_assets", ActivityKind.Client)
             .SetCharacterId(characterId)
             .SetPageQueryNumber(page);
 
@@ -64,7 +70,11 @@ public class AssetClient : EsiClientBase
         CharacterId characterId,
         CancellationToken cancellationToken = default)
     {
-        using var span = Observability.Tracer.StartActivity("AssetClient.GetCharacterAssetsTotalPagesAsync")
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_asset_pages", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-assets-total-pages";
@@ -103,9 +113,13 @@ public class AssetClient : EsiClientBase
         IReadOnlyList<long> itemIds,
         CancellationToken cancellationToken = default)
     {
-        using var span = Observability.Tracer.StartActivity("AssetClient.PostAssetNamesAsync")
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.resolve_asset_names", ActivityKind.Client)
             .SetCharacterId(characterId);
-        span?.SetTag("item_count", itemIds.Count);
+        span?.SetTag("item.count", itemIds.Count);
 
         var response = await Client
             .Request()

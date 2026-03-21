@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Flurl;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -20,6 +21,10 @@ public class UiClient : EsiClientBase
     /// </summary>
     public async Task OpenMarketDetailsAsync(int typeId)
     {
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["TypeId"] = typeId
+        });
         try
         {
             await Client
@@ -40,6 +45,10 @@ public class UiClient : EsiClientBase
     /// </summary>
     public async Task OpenInfoWindowAsync(int typeId)
     {
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["TypeId"] = typeId
+        });
         try
         {
             await Client
@@ -60,6 +69,10 @@ public class UiClient : EsiClientBase
     /// </summary>
     public async Task SetWaypointAsync(long destinationId, bool addToBeginning = false, bool clearOtherWaypoints = false)
     {
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["DestinationId"] = destinationId
+        });
         try
         {
             await Client

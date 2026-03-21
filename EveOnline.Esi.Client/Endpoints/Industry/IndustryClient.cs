@@ -1,4 +1,5 @@
-﻿using EveOnline.Core.Ids;
+﻿using System.Diagnostics;
+using EveOnline.Core.Ids;
 using EveOnline.Esi.Client.Endpoints.Industry.Models;
 using Flurl.Http;
 using Microsoft.Extensions.Caching.Hybrid;
@@ -22,7 +23,8 @@ public class IndustryClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<IndustryFacility>> ListIndustryFacilities()
     {
-        using var span = Observability.Tracer.StartActivity();
+        using var scope = BeginEsiScope(new Dictionary<string, object>());
+        using var span = Observability.Tracer.StartActivity("esi.industry.list_facilities", ActivityKind.Client);
 
         var cacheKey = "industry-facilities";
         var result = await GetOrCreateCachedAsync<IEnumerable<IndustryFacility>>(cacheKey, async (token) =>
@@ -56,7 +58,8 @@ public class IndustryClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<CostIndex>> ListSolarSystemCostIndices()
     {
-        using var span = Observability.Tracer.StartActivity();
+        using var scope = BeginEsiScope(new Dictionary<string, object>());
+        using var span = Observability.Tracer.StartActivity("esi.industry.list_cost_indices", ActivityKind.Client);
 
         var cacheKey = "solar-system-cost-indices";
         var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
@@ -93,7 +96,11 @@ public class IndustryClient : EsiClientBase
         bool includeCompleted = true,
         CancellationToken cancellationToken = default)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_industry_jobs", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-industry-jobs-{includeCompleted}";
@@ -133,7 +140,11 @@ public class IndustryClient : EsiClientBase
         CharacterId characterId,
         CancellationToken cancellationToken = default)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_blueprints", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-blueprints";

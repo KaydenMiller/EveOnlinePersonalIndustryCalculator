@@ -1,4 +1,5 @@
-﻿using EveOnline.Esi.Client.Endpoints.Market.Models;
+﻿using System.Diagnostics;
+using EveOnline.Esi.Client.Endpoints.Market.Models;
 using EveOnline.Esi.Client.Exceptions;
 using EveOnline.Core.Ids;
 using Flurl.Http;
@@ -23,7 +24,11 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<CharacterMarketOrder>> ListOpenOrdersFromCharacter(CharacterId characterId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.list_open_orders", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"market-character-{characterId}-open-orders";
@@ -63,7 +68,8 @@ public class MarketClient : EsiClientBase
     /// <returns></returns>
     public async Task<IEnumerable<long>> GetItemGroups()
     {
-        using var span = Observability.Tracer.StartActivity();
+        using var scope = BeginEsiScope(new Dictionary<string, object>());
+        using var span = Observability.Tracer.StartActivity("esi.market.get_item_groups", ActivityKind.Client);
 
         var cacheKey = "market-item-groups";
         var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
@@ -97,7 +103,11 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<MarketGroup>> GetItemGroupInformation(MarketGroupId marketGroupId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["MarketGroupId"] = marketGroupId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.get_item_group", ActivityKind.Client)
             .SetMarketGroupId(marketGroupId);
 
         var cacheKey = $"market-item-group-{marketGroupId}-info";
@@ -128,7 +138,8 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<MarketPriceItem>> ListMarketPrices()
     {
-        using var span = Observability.Tracer.StartActivity();
+        using var scope = BeginEsiScope(new Dictionary<string, object>());
+        using var span = Observability.Tracer.StartActivity("esi.market.list_prices", ActivityKind.Client);
 
         var cacheKey = "market-prices";
         var result = await GetOrCreateCachedAsync(cacheKey, async (token) =>
@@ -160,7 +171,12 @@ public class MarketClient : EsiClientBase
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
     public async Task<IEnumerable<MarketOrder>> ListStructureOrders(StructureId structureId, int page = 1)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["StructureId"] = structureId.Value,
+            ["Page"] = page
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.list_structure_orders", ActivityKind.Client)
             .SetStructureId(structureId)
             .SetPageQueryNumber(page);
 
@@ -204,7 +220,11 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<int> GetStructureOrdersTotalPages(StructureId structureId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["StructureId"] = structureId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.get_structure_order_pages", ActivityKind.Client)
             .SetStructureId(structureId);
 
         var cacheKey = $"market-structure-{structureId}-total-pages";
@@ -243,7 +263,12 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<int> GetRegionOrdersTotalPages(RegionId regionId, OrderType orderType)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["RegionId"] = regionId.Value,
+            ["OrderType"] = orderType.ToString()
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.get_region_order_pages", ActivityKind.Client)
             .SetRegionId(regionId)
             .SetOrderType(orderType);
 
@@ -283,7 +308,12 @@ public class MarketClient : EsiClientBase
     /// </summary>
     public async Task<IEnumerable<HistoricalMarketStatistic>> ListHistoricalMarketStatisticsInRegion(RegionId regionId, TypeId typeId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["RegionId"] = regionId.Value,
+            ["TypeId"] = typeId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.list_history", ActivityKind.Client)
             .SetRegionId(regionId)
             .SetTypeId(typeId);
 
@@ -324,7 +354,13 @@ public class MarketClient : EsiClientBase
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
     public async Task<IEnumerable<RegionMarketOrder>> ListOrdersInRegion(RegionId regionId, OrderType orderType, TypeId? typeId, int page = 1)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["RegionId"] = regionId.Value,
+            ["OrderType"] = orderType.ToString(),
+            ["Page"] = page
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.list_region_orders", ActivityKind.Client)
             .SetRegionId(regionId)
             .SetOrderType(orderType)
             .SetPageQueryNumber(page);
@@ -386,7 +422,12 @@ public class MarketClient : EsiClientBase
     /// <exception cref="EsiDomainException">Page is required to be >= 1</exception>
     public async Task<IEnumerable<long>> ListMarketGroupIdsRelevantToMarketRegion(RegionId regionId, int page = 1)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["RegionId"] = regionId.Value,
+            ["Page"] = page
+        });
+        using var span = Observability.Tracer.StartActivity("esi.market.list_group_ids", ActivityKind.Client)
             .SetRegionId(regionId)
             .SetPageQueryNumber(page);
 
@@ -418,15 +459,29 @@ public class MarketClient : EsiClientBase
     {
         // Legacy error rate limiting
         if (response.Headers.TryGetFirst(EsiConstants.ErrorLimitRemainingHeader, out var remaining))
-            Logger.LogInformation("ESI error limit remaining: {Remaining}", remaining);
+        {
+            if (int.TryParse(remaining, out var remainingCount) && remainingCount < 20)
+                Logger.LogWarning(EsiEventIds.ErrorLimitApproaching,
+                    "ESI error limit approaching: {Remaining} remaining", remaining);
+            else
+                Logger.LogInformation("ESI error limit remaining: {Remaining}", remaining);
+        }
         if (response.Headers.TryGetFirst(EsiConstants.ErrorLimitResetHeader, out var reset))
             Logger.LogDebug("ESI error limit resets in {Reset}s", reset);
 
         // New token-based rate limiting
         if (response.Headers.TryGetFirst(EsiConstants.RateLimitRemainingHeader, out var tokenRemaining))
-            Logger.LogDebug("ESI rate limit remaining: {Remaining} (group: {Group})",
-                tokenRemaining,
-                response.Headers.TryGetFirst(EsiConstants.RateLimitGroupHeader, out var group) ? group : "unknown");
+        {
+            if (int.TryParse(tokenRemaining, out var tokenCount) && tokenCount < 20)
+                Logger.LogWarning(EsiEventIds.RateLimitExceeded,
+                    "ESI rate limit low: {Remaining} remaining (group: {Group})",
+                    tokenRemaining,
+                    response.Headers.TryGetFirst(EsiConstants.RateLimitGroupHeader, out var group) ? group : "unknown");
+            else
+                Logger.LogDebug("ESI rate limit remaining: {Remaining} (group: {Group})",
+                    tokenRemaining,
+                    response.Headers.TryGetFirst(EsiConstants.RateLimitGroupHeader, out var group2) ? group2 : "unknown");
+        }
     }
 
     private static int ParseTotalPages(IFlurlResponse response)

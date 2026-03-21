@@ -30,7 +30,7 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task<List<IndustryJob>> GetAllJobsAsync(CharacterId? characterId = null)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.GetAllJobsAsync");
+        using var span = InfraObservability.Tracer.StartActivity("db.industry_job.get_all", ActivityKind.Internal);
         _logger.LogDebug("Getting all industry jobs");
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
@@ -47,7 +47,7 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task<List<IndustryJob>> GetActiveJobsAsync(CharacterId? characterId = null)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.GetActiveJobsAsync");
+        using var span = InfraObservability.Tracer.StartActivity("db.industry_job.get_active", ActivityKind.Internal);
         _logger.LogDebug("Getting active industry jobs");
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
@@ -64,8 +64,8 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task UpsertJobsAsync(List<IndustryJob> jobs)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.UpsertJobsAsync");
-        span?.SetTag("job_count", jobs.Count);
+        using var span = InfraObservability.Tracer.StartActivity("db.industry_job.upsert", ActivityKind.Internal);
+        span?.SetTag("job.count", jobs.Count);
         _logger.LogInformation("Upserting {JobCount} industry jobs", jobs.Count);
         if (jobs.Count == 0) return;
 
@@ -133,8 +133,8 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task DeleteJobsForCharacterAsync(CharacterId characterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.DeleteJobsForCharacterAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.industry_job.delete_for_character", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
         _logger.LogInformation("Deleting industry jobs for character {CharacterId}", characterId.Value);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
@@ -146,7 +146,7 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task<List<CharacterBlueprint>> GetBlueprintsAsync(CharacterId? characterId = null)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.GetBlueprintsAsync");
+        using var span = InfraObservability.Tracer.StartActivity("db.blueprint.get_all", ActivityKind.Internal);
         _logger.LogDebug("Getting blueprints");
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();
@@ -163,9 +163,9 @@ public class IndustryJobRepository : IIndustryJobRepository
 
     public async Task UpsertBlueprintsAsync(CharacterId characterId, List<CharacterBlueprint> blueprints)
     {
-        using var span = InfraObservability.Tracer.StartActivity("IndustryJobRepository.UpsertBlueprintsAsync");
-        span?.SetTag("character_id", characterId.Value);
-        span?.SetTag("blueprint_count", blueprints.Count);
+        using var span = InfraObservability.Tracer.StartActivity("db.blueprint.upsert", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
+        span?.SetTag("blueprint.count", blueprints.Count);
         _logger.LogInformation("Upserting {BlueprintCount} blueprints for character {CharacterId}", blueprints.Count, characterId.Value);
         await using var connection = new SqliteConnection(_connectionString);
         await connection.OpenAsync();

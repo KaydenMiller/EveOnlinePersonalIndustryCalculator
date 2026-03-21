@@ -56,7 +56,8 @@ public static class EsiClientResilienceExtensions
                 OnRetry = (args) =>
                 {
                     var logger = args.Context.Properties.GetLogger();
-                    logger.LogWarning("Retrying Request {Method} {Request} (attempt {Attempt}, delay {Delay}s)",
+                    logger.LogWarning(EsiEventIds.RequestRetried,
+                        "Retrying Request {Method} {Request} (attempt {Attempt}, delay {Delay}s)",
                         args.Outcome.Result?.RequestMessage?.Method.Method,
                         args.Outcome.Result?.RequestMessage?.RequestUri,
                         args.AttemptNumber + 1,
@@ -88,14 +89,15 @@ public static class EsiClientResilienceExtensions
                 OnOpened = (args) =>
                 {
                     var logger = args.Context.Properties.GetLogger();
-                    logger.LogWarning("Circuit Breaker Triggered (break duration: {Duration}s)",
+                    logger.LogWarning(EsiEventIds.CircuitBreakerOpened,
+                        "Circuit Breaker Triggered (break duration: {Duration}s)",
                         args.BreakDuration.TotalSeconds);
                     return ValueTask.CompletedTask;
                 },
                 OnClosed = (args) =>
                 {
                     var logger = args.Context.Properties.GetLogger();
-                    logger.LogInformation("Circuit Breaker Reset");
+                    logger.LogInformation(EsiEventIds.CircuitBreakerReset, "Circuit Breaker Reset");
                     return ValueTask.CompletedTask;
                 },
             };

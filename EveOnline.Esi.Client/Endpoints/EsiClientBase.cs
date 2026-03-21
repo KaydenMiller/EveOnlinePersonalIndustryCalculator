@@ -22,6 +22,15 @@ public abstract class EsiClientBase
         Logger = logger;
     }
 
+    protected IDisposable? BeginEsiScope(Dictionary<string, object> context)
+    {
+        var scope = new Dictionary<string, object>(context)
+        {
+            ["ExternalService"] = "ESI"
+        };
+        return Logger.BeginScope(scope);
+    }
+
     protected async Task<T> GetOrCreateCachedAsync<T>(
         string cacheKey,
         Func<CancellationToken, Task<T>> factory,

@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Json;
+﻿using System.Diagnostics;
+using System.Net.Http.Json;
 using EveOnline.Esi.Client.Endpoints.Wallet.Models;
 using EveOnline.Core.Ids;
 using Flurl;
@@ -25,7 +26,11 @@ public class WalletClient : EsiClientBase
     /// <param name="characterId"></param>
     public async Task<long> GetCharacterWalletBalance(CharacterId characterId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_wallet_balance", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-wallet-balance";
@@ -62,7 +67,11 @@ public class WalletClient : EsiClientBase
     /// <param name="characterId"></param>
     public async Task<IEnumerable<WalletJournalEntry>> GetCharacterWalletJournal(CharacterId characterId)
     {
-        using var span = Observability.Tracer.StartActivity()
+        using var scope = BeginEsiScope(new Dictionary<string, object>
+        {
+            ["CharacterId"] = characterId.Value
+        });
+        using var span = Observability.Tracer.StartActivity("esi.character.get_wallet_journal", ActivityKind.Client)
             .SetCharacterId(characterId);
 
         var cacheKey = $"character-{characterId}-wallet-journal";

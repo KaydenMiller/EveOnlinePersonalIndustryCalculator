@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,7 +62,7 @@ public sealed class MarketSyncService
     /// </summary>
     public async Task ResolveUnknownTypesAsync()
     {
-        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.ResolveUnknownTypesAsync");
+        using var span = AppObservability.Tracer.StartActivity("market.resolve_unknown_types", ActivityKind.Internal);
 
         var unknownTypeIds = await Task.Run(() => _repository.GetUnknownTypeIdsAsync());
 
@@ -111,7 +112,7 @@ public sealed class MarketSyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.SyncAllAsync");
+        using var span = AppObservability.Tracer.StartActivity("market.sync_all", ActivityKind.Internal);
 
         var structures = _structureSettings.Structures.ToList();
 
@@ -317,9 +318,9 @@ public sealed class MarketSyncService
         Action<int> onPageCompleted,
         CancellationToken cancellationToken)
     {
-        using var span = AppObservability.Tracer.StartActivity("MarketSyncService.FetchAllOrdersForStructureAsync");
+        using var span = AppObservability.Tracer.StartActivity("market.fetch_structure_orders", ActivityKind.Internal);
         span?.SetTag("structure.name", structure.Name);
-        span?.SetTag("total_pages", totalPages);
+        span?.SetTag("esi.page_count", totalPages);
 
         if (structure.LocationType == MarketLocationType.NpcStation)
         {

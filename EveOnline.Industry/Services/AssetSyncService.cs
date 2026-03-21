@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -44,7 +45,7 @@ public class AssetSyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("AssetSyncService.SyncAllCharactersAsync");
+        using var span = AppObservability.Tracer.StartActivity("asset.sync_all", ActivityKind.Internal);
 
         var chars = characterIds.ToList();
         if (chars.Count == 0) return;
@@ -118,8 +119,8 @@ public class AssetSyncService
         IProgress<(double percent, string status)>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        using var span = AppObservability.Tracer.StartActivity("AssetSyncService.SyncCharacterAssetsAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = AppObservability.Tracer.StartActivity("asset.sync_character", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
 
         _logger.LogInformation("Syncing assets for character {CharacterId}", characterId.Value);
 
@@ -227,6 +228,6 @@ public class AssetSyncService
         _logger.LogInformation("Persisted {AssetCount} assets for character {CharacterId}",
             assets.Count, characterId.Value);
 
-        span?.SetTag("asset_count", assets.Count);
+        span?.SetTag("asset.count", assets.Count);
     }
 }

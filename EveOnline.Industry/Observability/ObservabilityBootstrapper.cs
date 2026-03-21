@@ -49,7 +49,8 @@ public static class ObservabilityBootstrapper
 
         var mainLogConfig = new LoggerConfiguration()
             .ReadFrom.Configuration(config)
-            .Enrich.With(userContextEnricher);
+            .Enrich.With(userContextEnricher)
+            .Enrich.WithProperty("SessionId", AppObservability.SessionId);
 
         otlpLogSinkAction?.Invoke(mainLogConfig.WriteTo);
 
@@ -63,10 +64,12 @@ public static class ObservabilityBootstrapper
         var traceLogger = new LoggerConfiguration()
             .ReadFrom.Configuration(config, new ConfigurationReaderOptions { SectionName = "SerilogTraces" })
             .Enrich.With(userContextEnricher)
+            .Enrich.WithProperty("SessionId", AppObservability.SessionId)
             .CreateLogger();
 
         var metricsLogger = new LoggerConfiguration()
             .ReadFrom.Configuration(config, new ConfigurationReaderOptions { SectionName = "SerilogMetrics" })
+            .Enrich.WithProperty("SessionId", AppObservability.SessionId)
             .CreateLogger();
 
         var traceExporter = new FileTraceExporter(traceLogger);

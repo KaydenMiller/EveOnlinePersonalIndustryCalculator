@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using EveOnline.Core.Ids;
@@ -51,7 +52,7 @@ public class BlueprintBuildService
         double systemCostIndex = 0.0,
         Dictionary<int, long>? materialOnHand = null)
     {
-        using var span = AppObservability.Tracer.StartActivity("BlueprintBuildService.CalculateAsync");
+        using var span = AppObservability.Tracer.StartActivity("blueprint.calculate_build", ActivityKind.Internal);
         span?.SetTag("blueprint.type_id", blueprintTypeId);
         span?.SetTag("runs", runs);
 

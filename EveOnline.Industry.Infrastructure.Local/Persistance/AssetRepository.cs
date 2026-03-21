@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Dapper;
@@ -32,8 +33,8 @@ public class AssetRepository : IAssetRepository
 
     public async Task<List<CharacterAsset>> GetAssetsAsync(CharacterId characterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetAssetsAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_all", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
         _logger.LogDebug("Getting assets for character {CharacterId}", characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -48,9 +49,9 @@ public class AssetRepository : IAssetRepository
 
     public async Task<List<CharacterAsset>> GetAssetsAtLocationAsync(CharacterId characterId, long locationId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetAssetsAtLocationAsync");
-        span?.SetTag("character_id", characterId.Value);
-        span?.SetTag("location_id", locationId);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_at_location", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
+        span?.SetTag("location.id", locationId);
         _logger.LogDebug("Getting assets at location {LocationId} for character {CharacterId}", locationId, characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -65,8 +66,8 @@ public class AssetRepository : IAssetRepository
 
     public async Task<Dictionary<int, long>> GetMaterialQuantitiesAsync(CharacterId characterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetMaterialQuantitiesAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_material_quantities", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
         _logger.LogDebug("Getting material quantities for character {CharacterId}", characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -86,9 +87,9 @@ public class AssetRepository : IAssetRepository
 
     public async Task<long> GetQuantityOfTypeAsync(CharacterId characterId, int typeId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetQuantityOfTypeAsync");
-        span?.SetTag("character_id", characterId.Value);
-        span?.SetTag("type_id", typeId);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_quantity_of_type", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
+        span?.SetTag("type.id", typeId);
         _logger.LogDebug("Getting quantity of type {TypeId} for character {CharacterId}", typeId, characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -107,9 +108,9 @@ public class AssetRepository : IAssetRepository
 
     public async Task UpsertAssetsAsync(CharacterId characterId, List<CharacterAsset> assets)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.UpsertAssetsAsync");
-        span?.SetTag("character_id", characterId.Value);
-        span?.SetTag("asset_count", assets.Count);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.upsert", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
+        span?.SetTag("asset.count", assets.Count);
         _logger.LogInformation("Upserting {AssetCount} assets for character {CharacterId}", assets.Count, characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -159,8 +160,8 @@ public class AssetRepository : IAssetRepository
 
     public async Task<List<AssetLocationSummaryDto>> GetLocationSummariesAsync(CharacterId characterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetLocationSummariesAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_location_summaries", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
         _logger.LogDebug("Getting location summaries for character {CharacterId}", characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);
@@ -186,8 +187,8 @@ public class AssetRepository : IAssetRepository
 
     public async Task<Instant?> GetLatestSyncTimeAsync(CharacterId characterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("AssetRepository.GetLatestSyncTimeAsync");
-        span?.SetTag("character_id", characterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.asset.get_latest_sync_time", ActivityKind.Internal);
+        span?.SetTag("character.id", characterId.Value);
         _logger.LogDebug("Getting latest sync time for character {CharacterId}", characterId.Value);
 
         await using var connection = new SqliteConnection(_connectionString);

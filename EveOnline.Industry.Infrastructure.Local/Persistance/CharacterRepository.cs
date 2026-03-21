@@ -21,7 +21,7 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task<List<Character>> GetCharacters()
     {
-        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.GetCharacters");
+        using var span = InfraObservability.Tracer.StartActivity("db.character.get_all", ActivityKind.Internal);
         _logger.LogDebug("Getting all characters");
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
@@ -30,8 +30,8 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task<Character?> GetCharacter(CharacterId id)
     {
-        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.GetCharacter");
-        span?.SetTag("character_id", id.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.character.get", ActivityKind.Internal);
+        span?.SetTag("character.id", id.Value);
         _logger.LogDebug("Getting character {CharacterId}", id.Value);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
@@ -40,8 +40,8 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task DeleteCharacter(CharacterId esiCharacterId)
     {
-        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.DeleteCharacter");
-        span?.SetTag("character_id", esiCharacterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.character.delete", ActivityKind.Internal);
+        span?.SetTag("character.id", esiCharacterId.Value);
         _logger.LogInformation("Deleting character {CharacterId}", esiCharacterId.Value);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
@@ -60,8 +60,8 @@ public class CharacterRepository : ICharacterRepository
 
     public async Task UpsertCharacter(Character character)
     {
-        using var span = InfraObservability.Tracer.StartActivity("CharacterRepository.UpsertCharacter");
-        span?.SetTag("character_id", character.EsiCharacterId.Value);
+        using var span = InfraObservability.Tracer.StartActivity("db.character.upsert", ActivityKind.Internal);
+        span?.SetTag("character.id", character.EsiCharacterId.Value);
         _logger.LogInformation("Upserting character {CharacterId} ({CharacterName})", character.EsiCharacterId.Value, character.Name);
         using var scope = _serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();

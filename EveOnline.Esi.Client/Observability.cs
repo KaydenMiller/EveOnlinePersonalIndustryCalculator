@@ -18,55 +18,55 @@ public static class SpanExtensions
 {
     public static Activity? SetCacheKey(this Activity? span, string cacheKey)
     {
-        span?.SetTag("CacheKey", cacheKey);
+        span?.SetTag("cache.key", cacheKey);
         return span;
     }
-    
+
     public static Activity? SetCharacterId(this Activity? span, CharacterId id)
     {
-        span?.SetTag("CharacterId", id.ToString());
+        span?.SetTag("character.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetStructureId(this Activity? span, StructureId id)
     {
-        span?.SetTag("StructureId", id.ToString());
+        span?.SetTag("structure.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetRegionId(this Activity? span, RegionId id)
     {
-        span?.SetTag("RegionId", id.ToString());
+        span?.SetTag("region.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetTypeId(this Activity? span, TypeId id)
     {
-        span?.SetTag("TypeId", id.ToString());
+        span?.SetTag("type.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetItemId(this Activity? span, ItemId id)
     {
-        span?.SetTag("ItemId", id.ToString());
+        span?.SetTag("item.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetMarketGroupId(this Activity? span, MarketGroupId id)
     {
-        span?.SetTag("MarketGroupId", id.ToString());
+        span?.SetTag("market_group.id", id.ToString());
         return span;
     }
-    
+
     public static Activity? SetPageQueryNumber(this Activity? span, int page)
     {
-        span?.SetTag("PageQueryNumber", page);
+        span?.SetTag("esi.page", page);
         return span;
     }
-    
+
     public static Activity? SetOrderType(this Activity? span, OrderType orderType)
     {
-        span?.SetTag("OrderType", orderType.ToString());
+        span?.SetTag("order.type", orderType.ToString());
         return span;
     }
 }
