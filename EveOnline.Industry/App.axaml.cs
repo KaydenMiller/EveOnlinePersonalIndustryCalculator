@@ -17,6 +17,7 @@ using EveOnline.Industry.Views;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Serilog;
 
 namespace EveOnline.Industry;
 
@@ -80,6 +81,11 @@ public partial class App : Application
             var mainWindow = new MainWindow { DataContext = vm };
             desktop.MainWindow = mainWindow;
             mainWindow.Opened += (_, _) => clipboardService.InitializeFromTopLevel(mainWindow);
+            desktop.Exit += (_, e) =>
+            {
+                Log.Information("EPIC shutting down (exit code {ExitCode})", e.ApplicationExitCode);
+                Log.CloseAndFlush();
+            };
         }
         else if (ApplicationLifetime is ISingleViewApplicationLifetime singleViewPlatform)
         {
