@@ -46,7 +46,7 @@ public class MarketClient : EsiClientBase
                 .AppendPathSegment("orders")
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
             var result = await response.GetJsonAsync<IEnumerable<CharacterMarketOrder>>();
 
@@ -83,7 +83,7 @@ public class MarketClient : EsiClientBase
                 .AppendPathSegment("groups")
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             var result = await response.GetJsonAsync<IEnumerable<long>>();
 
             return result ?? [];
@@ -198,7 +198,7 @@ public class MarketClient : EsiClientBase
                 .AppendQueryParam("page", page)
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
             var result = await response.GetJsonAsync<IEnumerable<MarketOrder>>();
 
@@ -242,8 +242,14 @@ public class MarketClient : EsiClientBase
                 .AppendQueryParam("page", 1)
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
+
+            // Warm the page-1 data cache to avoid a duplicate HTTP call in ListStructureOrders
+            var pageOneOrders = await response.GetJsonAsync<IEnumerable<MarketOrder>>();
+            var pageOneKey = $"market-structure-{structureId}-orders-page-1";
+            var pageTtl = new HybridCacheEntryOptions { Expiration = TimeSpan.FromMinutes(5), LocalCacheExpiration = TimeSpan.FromMinutes(5) };
+            await Cache.SetAsync(pageOneKey, pageOneOrders ?? [], pageTtl, cancellationToken: token);
 
             return ParseTotalPages(response);
         }, new HybridCacheEntryOptions()
@@ -288,8 +294,14 @@ public class MarketClient : EsiClientBase
                 .AppendQueryParam("page", 1)
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
+
+            // Warm the page-1 data cache to avoid a duplicate HTTP call in ListOrdersInRegion
+            var pageOneOrders = await response.GetJsonAsync<IEnumerable<RegionMarketOrder>>();
+            var pageOneKey = $"market-orders-in-region-{regionId}-page-1-orderType-{orderType.ToString()}-typeFilter-none";
+            var pageTtl = new HybridCacheEntryOptions { Expiration = TimeSpan.FromMinutes(5), LocalCacheExpiration = TimeSpan.FromMinutes(5) };
+            await Cache.SetAsync(pageOneKey, pageOneOrders ?? [], pageTtl, cancellationToken: token);
 
             return ParseTotalPages(response);
         }, new HybridCacheEntryOptions()
@@ -332,7 +344,7 @@ public class MarketClient : EsiClientBase
                 .AppendQueryParam("type_id", typeId)
                 .WithIfNoneMatchHeader(hash)
                 .GetAsync(cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
             var result = await response.GetJsonAsync<IEnumerable<HistoricalMarketStatistic>>();
 
@@ -392,7 +404,7 @@ public class MarketClient : EsiClientBase
             }
 
             var response = await request.SendAsync(HttpMethod.Get, cancellationToken: token);
-            _ = await Cache.GetOrCreateHashAsync(response, cacheKey, token);
+            await Cache.SetHashAsync(response, cacheKey, token);
             LogRateLimitHeaders(response);
             try
             {

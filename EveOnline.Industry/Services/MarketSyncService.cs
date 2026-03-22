@@ -30,9 +30,11 @@ public sealed class MarketSyncService
     private readonly ILogger<MarketSyncService> _logger;
 
     /// <summary>
-    /// Max concurrent ESI requests during sync. ESI allows much more but we stay conservative.
+    /// Max concurrent ESI requests during sync. Polly handles 429s with exponential backoff,
+    /// so this can be set higher. Polly's concurrency limiter (25) is set above this value
+    /// to keep MarketSyncService as the binding constraint.
     /// </summary>
-    private static readonly SemaphoreSlim ConcurrencyLimiter = new(5, 5);
+    private static readonly SemaphoreSlim ConcurrencyLimiter = new(20, 20);
 
     /// <summary>
     /// Raised when a sync operation completes successfully.

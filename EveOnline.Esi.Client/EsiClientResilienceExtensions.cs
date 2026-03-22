@@ -9,7 +9,7 @@ namespace EveOnline.Esi.Client;
 
 public static class EsiClientResilienceExtensions
 {
-    private const int MaxConcurrentConnections = 10;
+    private const int MaxConcurrentConnections = 25;
 
     public static IHttpClientBuilder AddEsiResilience(this IHttpClientBuilder builder)
     {

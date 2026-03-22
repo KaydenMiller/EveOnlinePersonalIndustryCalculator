@@ -25,6 +25,23 @@ public static class EsiCachingExtensions
         return cache.GetOrCreateHashAsync(cacheKey, etag, token);
     }
     
+    public static async ValueTask SetHashAsync(this HybridCache cache, IFlurlResponse response,
+        string cacheKey, CancellationToken token)
+    {
+        if (!response.Headers.TryGetFirst(EsiConstants.CacheETagHeader, out var etag) || etag is null)
+            return;
+
+        await cache.SetAsync(
+            $"{cacheKey}:hash",
+            etag,
+            new HybridCacheEntryOptions
+            {
+                Expiration = TimeSpan.FromMinutes(10),
+                LocalCacheExpiration = TimeSpan.FromMinutes(10)
+            },
+            cancellationToken: token);
+    }
+
     public static IFlurlRequest WithIfNoneMatchHeader(this Url url, string? hash)
     {
         return new FlurlRequest(url).WithIfNoneMatchHeader(hash);
